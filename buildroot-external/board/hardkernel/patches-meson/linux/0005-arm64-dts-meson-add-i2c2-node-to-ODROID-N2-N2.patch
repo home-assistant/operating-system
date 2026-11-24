@@ -13,10 +13,10 @@ Signed-off-by: Stefan Agner <stefan@agner.ch>
  1 file changed, 6 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/amlogic/meson-g12b-odroid-n2.dtsi b/arch/arm64/boot/dts/amlogic/meson-g12b-odroid-n2.dtsi
-index 3bca8023638d4..45f6dada0edee 100644
+index edb7ed6b0ec03..c2b38d49c7979 100644
 --- a/arch/arm64/boot/dts/amlogic/meson-g12b-odroid-n2.dtsi
 +++ b/arch/arm64/boot/dts/amlogic/meson-g12b-odroid-n2.dtsi
-@@ -264,6 +264,12 @@ &gpio {
+@@ -263,6 +263,12 @@ &gpio {
  		"PIN_36"; /* GPIOX_19 */
  };
  

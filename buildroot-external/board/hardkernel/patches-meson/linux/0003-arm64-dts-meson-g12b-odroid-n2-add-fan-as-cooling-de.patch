@@ -17,7 +17,7 @@ Signed-off-by: Stefan Agner <stefan@agner.ch>
  1 file changed, 38 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/amlogic/meson-g12b-odroid.dtsi b/arch/arm64/boot/dts/amlogic/meson-g12b-odroid.dtsi
-index 65c82f989d10b..a4d5c6d6ee050 100644
+index 346ed938ec6c5..f6fbf83cfc4ce 100644
 --- a/arch/arm64/boot/dts/amlogic/meson-g12b-odroid.dtsi
 +++ b/arch/arm64/boot/dts/amlogic/meson-g12b-odroid.dtsi
 @@ -245,6 +245,44 @@ &clkc_audio {
@@ -64,4 +64,4 @@ index 65c82f989d10b..a4d5c6d6ee050 100644
 +
  &cpu0 {
  	cpu-supply = <&vddcpu_b>;
- 	operating-points-v2 = <&cpu_opp_table_0>;
+ };

@@ -11,11 +11,11 @@ The following boards are using [mainline Linux kernel](https://git.kernel.org/pu
 | Generic x86-64 | 7.3.8 |
 | Home Assistant Green | 7.3.8 |
 | Khadas VIM3 | 6.18.67 |
-| ODROID-C2 | 6.18.67 |
-| ODROID-C4 | 6.18.67 |
+| ODROID-C2 | 7.3.8 |
+| ODROID-C4 | 7.3.8 |
 | ODROID-M1 | 7.3.8 |
 | ODROID-M1S | 7.3.8 |
-| ODROID-N2 | 6.18.67 |
+| ODROID-N2 | 7.3.8 |
 | Open Virtual Appliance | 7.3.8 |
 
 ## Raspberry Pi Linux

@@ -8,7 +8,7 @@ Subject: [PATCH] ODROID-C4: arm64/dts: add uart_A node
  1 file changed, 8 insertions(+), 1 deletion(-)
 
 diff --git a/arch/arm64/boot/dts/amlogic/meson-sm1-odroid.dtsi b/arch/arm64/boot/dts/amlogic/meson-sm1-odroid.dtsi
-index c4524eb4f0996..0fc1548286c1f 100644
+index e6f02d738a21f..4ae1e007b0340 100644
 --- a/arch/arm64/boot/dts/amlogic/meson-sm1-odroid.dtsi
 +++ b/arch/arm64/boot/dts/amlogic/meson-sm1-odroid.dtsi
 @@ -10,8 +10,9 @@
@@ -22,7 +22,7 @@ index c4524eb4f0996..0fc1548286c1f 100644
  	};
  
  	chosen {
-@@ -447,6 +448,12 @@ &tohdmitx {
+@@ -441,6 +442,12 @@ &tohdmitx {
  	status = "okay";
  };
  
