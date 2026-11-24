@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jan=20=C4=8Cerm=C3=A1k?= <sairon@sairon.cz>
+Date: Tue, 24 Nov 2026 17:00:00 +0100
+Subject: [PATCH] include: Add __s128 and __u128 to bundled linux/types.h
+
+The bundled copy of linux/types.h takes precedence over the one from
+the kernel headers. Since Linux commit d4bf9e08d4122 ("arm64: uapi: Use
+__u128 instead of __uint128_t in UAPI headers"), asm/sigcontext.h on
+arm64 needs the __u128 type, which the bundled copy lacks:
+
+  asm/sigcontext.h:81:9: error: unknown type name '__u128'
+
+Add the 128-bit types as defined in the kernel's linux/types.h.
+
+Upstream: N/A (local fix)
+Signed-off-by: Jan Čermák <sairon@sairon.cz>
+---
+diff --git a/include/linux/types.h b/include/linux/types.h
+--- a/include/linux/types.h
++++ b/include/linux/types.h
+@@ -7,6 +7,10 @@
+ 
+ #include <linux/posix_types.h>
+ 
++#ifdef __SIZEOF_INT128__
++typedef __signed__ __int128 __s128 __attribute__((aligned(16)));
++typedef unsigned __int128 __u128 __attribute__((aligned(16)));
++#endif
+ 
+ /*
+  * Below are truly Linux-specific types that should never collide with
