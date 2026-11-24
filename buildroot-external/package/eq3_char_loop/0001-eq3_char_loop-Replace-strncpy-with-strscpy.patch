@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jan=20=C4=8Cerm=C3=A1k?= <sairon@sairon.cz>
+Date: Tue, 24 Nov 2026 19:00:00 +0100
+Subject: [PATCH] eq3_char_loop: Replace strncpy() with strscpy()
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Linux 7.2 removed strncpy() in commit 079a028d6327e ("string: Remove
+strncpy() from the kernel"). Use strscpy() in its place.
+
+Upstream: N/A (not submitted)
+
+Signed-off-by: Jan Čermák <sairon@sairon.cz>
+---
+diff --git a/eq3_char_loop.c b/eq3_char_loop.c
+--- a/eq3_char_loop.c
++++ b/eq3_char_loop.c
+@@ -919,7 +919,7 @@
+ 	channel->slave_open_count = 0;
+ 	memset( &channel->termios, 0, sizeof( channel->termios ) );
+ 	memset( channel->name, 0, sizeof( channel->name ) );
+-	strncpy( channel->name, name, sizeof(channel->name)-1 );
++	strscpy( channel->name, name, sizeof(channel->name) );
+ 	
+ 	dev = device_create(control_data->class, NULL, channel->devnode, NULL, "%s", name);
+ 	if( IS_ERR( dev ) )
