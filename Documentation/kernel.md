@@ -13,8 +13,8 @@ The following boards are using [mainline Linux kernel](https://git.kernel.org/pu
 | Khadas VIM3 | 6.18.67 |
 | ODROID-C2 | 6.18.67 |
 | ODROID-C4 | 6.18.67 |
-| ODROID-M1 | 6.18.67 |
-| ODROID-M1S | 6.18.67 |
+| ODROID-M1 | 7.3.8 |
+| ODROID-M1S | 7.3.8 |
 | ODROID-N2 | 6.18.67 |
 | Open Virtual Appliance | 7.3.8 |
 
