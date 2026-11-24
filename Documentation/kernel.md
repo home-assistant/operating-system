@@ -7,7 +7,7 @@ The following boards are using [mainline Linux kernel](https://git.kernel.org/pu
 
 | Board | Version |
 |-------|---------|
-| Generic aarch64 | 6.18.67 |
+| Generic aarch64 | 7.3.8 |
 | Generic x86-64 | 7.3.8 |
 | Home Assistant Green | 6.18.67 |
 | Khadas VIM3 | 6.18.67 |
