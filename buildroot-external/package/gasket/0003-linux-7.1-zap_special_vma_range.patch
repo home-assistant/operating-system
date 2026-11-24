@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jan=20=C4=8Cerm=C3=A1k?= <sairon@sairon.cz>
+Date: Tue, 24 Nov 2026 18:00:00 +0100
+Subject: [PATCH] Use zap_special_vma_range() on kernels >= 7.1
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Linux 7.1 renamed zap_vma_ptes() to zap_special_vma_range() without
+changing its arguments.
+
+See https://github.com/torvalds/linux/commit/52a9e9cd181fa
+Upstream: N/A (not submitted)
+
+Signed-off-by: Jan Čermák <sairon@sairon.cz>
+---
+ src/gasket_core.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/gasket_core.c b/src/gasket_core.c
+--- a/src/gasket_core.c
++++ b/src/gasket_core.c
+@@ -920,9 +920,15 @@
+ 	 *
+ 	 * Next multiple of y: ceil_div(x, y) * y
+ 	 */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 1, 0)
+ 	zap_vma_ptes(vma, vma->vm_start + virt_offset,
+ 		     DIV_ROUND_UP(mappable_region.length_bytes, PAGE_SIZE) *
+ 		     PAGE_SIZE);
++#else
++	zap_special_vma_range(vma, vma->vm_start + virt_offset,
++			      DIV_ROUND_UP(mappable_region.length_bytes,
++					   PAGE_SIZE) * PAGE_SIZE);
++#endif
+ 	return 0;
+ }
+ EXPORT_SYMBOL(gasket_mm_unmap_region);
