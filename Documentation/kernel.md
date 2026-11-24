@@ -10,7 +10,7 @@ The following boards are using [mainline Linux kernel](https://git.kernel.org/pu
 | Generic aarch64 | 7.3.8 |
 | Generic x86-64 | 7.3.8 |
 | Home Assistant Green | 7.3.8 |
-| Khadas VIM3 | 6.18.67 |
+| Khadas VIM3 | 7.3.8 |
 | ODROID-C2 | 7.3.8 |
 | ODROID-C4 | 7.3.8 |
 | ODROID-M1 | 7.3.8 |
