@@ -2876,6 +2876,29 @@ class Kconfig(object):
 
         return (AND, e1, e2)
 
+    def _make_is_n(self, expr):
+        # Constructs an expression that is y if 'expr' is n, and n otherwise.
+        # Relations only take symbols as operands, so the comparison is
+        # pushed down to the leaves.
+
+        if expr.__class__ is not tuple:
+            return (EQUAL, expr, self.n)
+
+        if expr[0] is AND:
+            return self._make_or(self._make_is_n(expr[1]),
+                                 self._make_is_n(expr[2]))
+
+        if expr[0] is OR:
+            return self._make_and(self._make_is_n(expr[1]),
+                                  self._make_is_n(expr[2]))
+
+        if expr[0] is NOT:
+            # The kernel rewrites "!X = n" to "X != n", so m counts as y
+            return (NOT, self._make_is_n(expr[1]))
+
+        # Relations evaluate to n or y, never m
+        return (NOT, expr)
+
     def _make_or(self, e1, e2):
         # Constructs an OR (||) expression. Performs trivial simplification.
 
@@ -3169,8 +3192,18 @@ class Kconfig(object):
                 if not self._check_token(_T_ON):
                     self._parse_error("expected 'on' after 'depends'")
 
-                node.dep = self._make_and(node.dep,
-                                          self._expect_expr_and_eol())
+                dep = self._parse_expr(True)
+
+                # "depends on A if B" is equivalent to
+                # "depends on A || B = n"
+                if self._check_token(_T_IF):
+                    dep = self._make_or(
+                        dep, self._make_is_n(self._parse_expr(True)))
+
+                if self._tokens[self._tokens_i] is not None:
+                    self._trailing_tokens_error()
+
+                node.dep = self._make_and(node.dep, dep)
 
             elif t0 is _T_HELP:
                 self._parse_help(node)
