@@ -95,6 +95,8 @@ def test_check_supervisor(shell_json):
 @pytest.mark.parametrize("component", ["supervisor", "audio", "cli", "dns", "observer", "multicast"])
 def test_update_components(shell_json, component):
     info = shell_json(f"ha {component} info --no-progress --raw-json")
+    if info.get("data").get("enabled") is False:
+        pytest.skip(f"{component} is disabled")
     version = info.get("data").get("version")
     version_latest = info.get("data").get("version_latest")
     assert version_latest, f"Missing latest {component} version info"
