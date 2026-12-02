@@ -34,7 +34,10 @@ def test_init(shell):
     # wait for system ready
     while True:
         output = "\n".join(shell.run_check("ha os info || true"))
-        if "System is not ready" not in output and "connection refused" not in output:
+        if not any(
+            msg in output
+            for msg in ("System is not ready", "connection refused", "no such file or directory")
+        ):
             break
 
         sleep(1)
