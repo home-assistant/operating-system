@@ -41,3 +41,4 @@ StandardError=inherit
 
 [Install]
 WantedBy=multi-user.target
+DefaultInstance=tty1

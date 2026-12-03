@@ -117,6 +117,7 @@ if [ -z "${SUPERVISOR_CONTAINER_ID}" ]; then
         -e SUPERVISOR_SHARE=${SUPERVISOR_DATA} \
         -e SUPERVISOR_NAME=hassio_supervisor \
         -e SUPERVISOR_MACHINE=${SUPERVISOR_MACHINE} \
+        -e SUPERVISOR_HOST_CLI=1 \
         "${SUPERVISOR_IMAGE}:latest"
 
     # Store the timestamp of this script. If the script changed, let's

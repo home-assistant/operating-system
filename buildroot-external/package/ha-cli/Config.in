@@ -1,0 +1,9 @@
+config BR2_PACKAGE_HA_CLI
+	bool "Home Assistant CLI"
+	depends on BR2_PACKAGE_HOST_GO_TARGET_ARCH_SUPPORTS
+	help
+	  Install the Home Assistant CLI on the host OS. It talks to
+	  Supervisor on the Unix socket Supervisor listens on for the
+	  host OS.
+
+	  https://github.com/home-assistant/cli
