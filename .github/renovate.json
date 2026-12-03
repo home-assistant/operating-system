@@ -82,6 +82,14 @@
       ],
       "depNameTemplate": "github/gh-actions-lock",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "ShellCheck version of the PR checks",
+      "managerFilePatterns": ["/^\\.github/workflows/pr-checks\\.yml$/"],
+      "matchStrings": ["SHELLCHECK_VERSION: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "koalaman/shellcheck",
+      "datasourceTemplate": "github-releases"
     }
   ],
 
