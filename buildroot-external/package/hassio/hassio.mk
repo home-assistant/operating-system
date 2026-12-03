@@ -18,7 +18,7 @@ else ifeq ($(BR2_PACKAGE_HASSIO_CHANNEL_DEV),y)
 HASSIO_VERSION_CHANNEL = "dev"
 endif
 
-HASSIO_CONTAINER_IMAGES_ARCH = supervisor dns audio cli observer core
+HASSIO_CONTAINER_IMAGES_ARCH = supervisor dns audio observer core
 
 define HASSIO_CONFIGURE_CMDS
 	# Deploy only landing page for "core" by setting version to "landingpage"
