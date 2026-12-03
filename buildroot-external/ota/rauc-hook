@@ -29,7 +29,7 @@ install_boot() {
     # Update
     if [ "$RAUC_SYSTEM_COMPATIBLE" = "haos-rpi5-64" ]; then
         rm -rf "${BOOT_MNT}/slot-default"
-        cp -r "${BOOT_NEW}/slot-A" "${BOOT_MNT}/slot-default"
+        cp -R "${BOOT_NEW}/slot-A" "${BOOT_MNT}/slot-default"
         # Add rootfstype=erofs to cmdline.txt, can be removed in HAOS 19.0
         if ! grep -q "rootfstype=" "${BOOT_MNT}/cmdline.txt"; then
             sed -i "1 s/root=[^ ]*/& rootfstype=erofs/" "${BOOT_MNT}/cmdline.txt"
@@ -39,7 +39,7 @@ install_boot() {
         cp -f "${BOOT_MNT}"/*.txt "${BOOT_TMP}/" || true
         cp -f "${BOOT_MNT}"/EFI/BOOT/grubenv "${BOOT_TMP}/" || true
 
-        cp -rf "${BOOT_NEW}"/* "${BOOT_MNT}/"
+        cp -Rf "${BOOT_NEW}"/* "${BOOT_MNT}/"
 
         # Restore boot config
         cp -f "${BOOT_TMP}"/*.txt "${BOOT_MNT}/" || true
