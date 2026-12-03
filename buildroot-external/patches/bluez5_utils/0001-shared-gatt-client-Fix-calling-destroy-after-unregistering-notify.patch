@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+Date: Thu, 24 Sep 2026 11:32:15 -0400
+Subject: [PATCH] shared/gatt-client: Fix calling destroy after unregistering
+ notify
+
+bt_gatt_client_unregister_notify resets the callbacks of the
+notification but not its destroy callback, which is called once the
+notify_data is freed. If a procedure is still pending at that point,
+e.g. the write of the CCC to disable the notifications, it holds a
+reference to notify_data so destroy is called later, once the user data
+may have been freed, e.g. the reports of HoG:
+
+ ERROR: AddressSanitizer: heap-use-after-free
+ #11 report_notify_destroy profiles/input/hog-lib.c:359
+ #12 attrib_callbacks_destroy attrib/gattrib.c:130
+ #13 notify_data_unref src/shared/gatt-client.c:256
+ #15 destroy_write_op src/shared/gatt-client.c:3189
+ #16 request_unref src/shared/gatt-client.c:201
+ #17 destroy_att_send_op src/shared/att.c:215
+ #18 bt_att_cancel src/shared/att.c:1925
+ #19 cancel_request src/shared/gatt-client.c:2783
+ ...
+ #21 bt_gatt_client_cancel_all src/shared/gatt-client.c:2811
+ #22 bt_gatt_client_free src/shared/gatt-client.c:2290
+
+Call destroy when unregistering instead, once done with notify_data and
+holding a reference to the client in case destroy drops the last one.
+
+As destroy is now called when unregistering, reply to StartNotify before
+freeing the notify client when enabling the notifications fails, since
+it frees the operation the reply is for.
+
+Assisted-by: OpenCode:claude-opus-5.5
+
+(cherry picked from commit 65f8a8b60a70143c37527280278c462aa5a11bfc)
+Upstream: https://git.kernel.org/pub/scm/bluetooth/bluez.git/commit/?id=65f8a8b60a70143c37527280278c462aa5a11bfc
+Signed-off-by: Ben Vibhagool <1904696+cvibhagool@users.noreply.github.com>
+---
+ src/gatt-client.c        |  7 +++++--
+ src/shared/gatt-client.c | 21 +++++++++++++++++++++
+ 2 files changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/src/gatt-client.c b/src/gatt-client.c
+index 3baf95c4f..d94dc9d7f 100644
+--- a/src/gatt-client.c
++++ b/src/gatt-client.c
+@@ -1488,12 +1488,15 @@ static void register_notify_cb(uint16_t att_ecode, void *user_data)
+ 	struct characteristic *chrc = client->chrc;
+ 
+ 	if (att_ecode) {
++		/* Reply first, as freeing the client unregisters the
++		 * notification, which frees op with its destroy callback.
++		 */
++		create_notify_reply(op, false, att_ecode);
++
+ 		queue_remove(chrc->notify_clients, client);
+ 		queue_remove(chrc->service->client->all_notify_clients, client);
+ 		notify_client_free(client);
+ 
+-		create_notify_reply(op, false, att_ecode);
+-
+ 		return;
+ 	}
+ 
+diff --git a/src/shared/gatt-client.c b/src/shared/gatt-client.c
+index 92ad7c39c..b3bc62220 100644
+--- a/src/shared/gatt-client.c
++++ b/src/shared/gatt-client.c
+@@ -3842,6 +3842,8 @@ bool bt_gatt_client_unregister_notify(struct bt_gatt_client *client,
+ 							unsigned int id)
+ {
+ 	struct notify_data *notify_data;
++	bt_gatt_client_destroy_func_t destroy;
++	void *user_data;
+ 
+ 	if (!client || !id)
+ 		return false;
+@@ -3858,7 +3860,26 @@ bool bt_gatt_client_unregister_notify(struct bt_gatt_client *client,
+ 	notify_data->callback = NULL;
+ 	notify_data->notify = NULL;
+ 
++	/* Call destroy once unregistered, as the user data may be freed then,
++	 * while notify_data may still be referenced by a pending procedure,
++	 * e.g. the write of the CCC, which would otherwise call it later.
++	 */
++	destroy = notify_data->destroy;
++	user_data = notify_data->user_data;
++	notify_data->destroy = NULL;
++
++	/* The client may be freed by destroy, e.g. if the user data holds
++	 * its last reference.
++	 */
++	bt_gatt_client_ref(client);
++
+ 	complete_unregister_notify(notify_data);
++
++	if (destroy)
++		destroy(user_data);
++
++	bt_gatt_client_unref(client);
++
+ 	return true;
+ }
+ 
+-- 
+2.53.0
+
