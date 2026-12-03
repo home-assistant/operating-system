@@ -7,6 +7,8 @@ on: [pull_request]
 jobs:
   linters:
     runs-on: ubuntu-22.04
+    env:
+      SHELLCHECK_VERSION: v0.11.0
     steps:
     - name: Install additional dependencies
       run: |
@@ -28,6 +30,7 @@ jobs:
       uses: ludeeus/action-shellcheck@2.0.0
       with:
         ignore_paths: buildroot
+        version: ${{ env.SHELLCHECK_VERSION }}
 
     - name: Check buildroot-external packages
       run: |
