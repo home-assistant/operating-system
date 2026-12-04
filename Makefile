@@ -14,6 +14,18 @@ else
 override O := $(BUILDDIR)/$(O)
 endif
 
+# Use the date of the last commit that changed the image inputs.
+# Use the newest file mtime when Git is unavailable, e.g. in a worktree.
+ifeq ($(origin SOURCE_DATE_EPOCH),undefined)
+SOURCE_DATE_EPOCH := $(shell git -C $(BUILDDIR) log -1 --format=%ct -- buildroot buildroot-external Dockerfile Makefile 2>/dev/null)
+ifeq ($(SOURCE_DATE_EPOCH),)
+SOURCE_DATE_EPOCH := $(shell find $(BUILDROOT_EXTERNAL) $(BUILDDIR)/Dockerfile $(BUILDDIR)/Makefile -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1)
+endif
+endif
+ifneq ($(SOURCE_DATE_EPOCH),)
+export SOURCE_DATE_EPOCH
+endif
+
 ################################################################################
 
 SILENT := $(findstring s,$(word 1, $(MAKEFLAGS)))
