@@ -3,6 +3,23 @@ set -e
 
 PARTITION_OVERLAY="/dev/disk/by-label/hassos-overlay"
 PARTITION_DATA="/dev/disk/by-label/hassos-data"
+CMDLINE_FILE="/mnt/boot/cmdline.txt"
+
+remove_wipe_flag() {
+    if [ -f "$CMDLINE_FILE" ] && grep -q 'haos\.wipe=1' "$CMDLINE_FILE"; then
+        echo "[INFO] Removing wipe flag from cmdline.txt"
+        /usr/bin/sed -i 's/\s*haos.wipe=1//g' "$CMDLINE_FILE"
+    fi
+}
+
+cleanup() {
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        remove_wipe_flag || true
+    fi
+    exit "$rc"
+}
+trap cleanup EXIT
 
 if [ ! -b "$PARTITION_OVERLAY" ]; then
     echo "[ERROR] Overlay partition not found"
@@ -26,5 +43,6 @@ mkfs.ext4 -L "hassos-data" -E lazy_itable_init=0,lazy_journal_init=0 "$PARTITION
 echo "[INFO] Wiping overlay partition"
 mkfs.ext4 -L "hassos-overlay" -I 256 -E lazy_itable_init=0,lazy_journal_init=0 "$PARTITION_OVERLAY"
 
-echo "[INFO] Removing wipe flag from cmdline.txt"
-/usr/bin/sed -i 's/\s*haos.wipe=1//g' /mnt/boot/cmdline.txt
+udevadm settle
+
+remove_wipe_flag

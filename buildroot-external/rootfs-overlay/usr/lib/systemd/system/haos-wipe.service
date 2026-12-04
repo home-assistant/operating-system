@@ -3,14 +3,21 @@ Description=Home Assistant OS Device Wipe Service
 DefaultDependencies=no
 RefuseManualStart=true
 RefuseManualStop=true
-Wants=mnt-boot.mount
-After=mnt-boot.mount
-Before=mnt-data.mount mnt-overlay.mount
+# /mnt/boot is needed to clear haos.wipe=1 from cmdline.txt.
+RequiresMountsFor=/mnt/boot
+# Wait for udev to expose the target partitions (pulled in by mnt-*.mount).
+After=dev-disk-by\x2dlabel-hassos\x2ddata.device dev-disk-by\x2dlabel-hassos\x2doverlay.device
+# Run before fsck (and transitively before mnt-data.mount / mnt-overlay.mount)
+# so e2fsck cannot hold the block devices open while mkfs.ext4 formats them.
+# Cannot use Before=local-fs-pre.target because mnt-boot.mount's fsck orders
+# after it.
+Before=systemd-fsck@dev-disk-by\x2dlabel-hassos\x2ddata.service systemd-fsck@dev-disk-by\x2dlabel-hassos\x2doverlay.service
 ConditionKernelCommandLine=haos.wipe=1
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+TimeoutStartSec=infinity
 ExecStart=/usr/libexec/haos-wipe
 
 [Install]
