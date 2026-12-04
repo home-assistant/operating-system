@@ -9,6 +9,9 @@ docker_version=$4
 data_img="${dst_dir}/data.ext4"
 data_dir="${build_dir}/data"
 
+# shellcheck disable=SC1091,SC2153
+supervisor_image=$(. "${build_dir}/os-release.supervisor" && echo "${SUPERVISOR_IMAGE}")
+
 APPARMOR_URL="https://version.home-assistant.io/apparmor_${channel}.txt"
 
 # Make image
@@ -38,7 +41,7 @@ container=$(docker run --privileged -e DOCKER_TLS_CERTDIR="" \
     -v "${build_dir}":/build \
     -d "docker:${docker_version}-dind" --feature containerd-snapshotter --data-root /mnt/data/docker)
 
-docker exec "${container}" sh /build/dind-import-containers.sh
+docker exec "${container}" sh /build/dind-import-containers.sh "${supervisor_image}"
 
 sudo bash -ex <<EOF
 # Indicator for docker-prepare.service to use the containerd snapshotter

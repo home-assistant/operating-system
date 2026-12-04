@@ -36,19 +36,27 @@ retry() {
 
 image_name=$(jq -e -r --arg image_json_name "${image_json_name}" \
 	--arg arch "${arch}" --arg machine "${machine}" \
-	'.images[$image_json_name] | sub("{arch}"; $arch) | sub("{machine}"; $machine)' \
+	'.images[$image_json_name] | gsub("{arch}"; $arch) | gsub("{machine}"; $machine)' \
 	< "${version_json}")
 image_tag=$(jq -e -r --arg image_json_name "${image_json_name}" \
 	'.[$image_json_name]' < "${version_json}")
 full_image_name="${image_name}:${image_tag}"
 
-# Map HAOS arch to OCI platform arch for skopeo
+# Map HAOS arch to OCI platform for skopeo
+oci_variant=""
 case "${arch}" in
 	aarch64) oci_arch="arm64" ;;
+	armv7) oci_arch="arm"; oci_variant="v7" ;;
+	armhf) oci_arch="arm"; oci_variant="v6" ;;
+	i386) oci_arch="386" ;;
 	*) oci_arch="${arch}" ;;
 esac
+platform_opts="--override-arch '${oci_arch}'"
+if [ -n "${oci_variant}" ]; then
+	platform_opts="${platform_opts} --override-variant '${oci_variant}'"
+fi
 
-image_digest=$(retry 3 "skopeo inspect --override-arch '${oci_arch}' 'docker://${full_image_name}' | jq -r '.Digest'")
+image_digest=$(retry 3 "skopeo inspect ${platform_opts} 'docker://${full_image_name}' | jq -r '.Digest'")
 
 # Cleanup image name file name use
 image_file_name="${full_image_name//[:\/]/_}@${image_digest//[:\/]/_}"
@@ -61,7 +69,7 @@ dst_image_file_path="${dst_dir}/${image_file_name}.tar"
 	if [ ! -f "${image_file_path}" ]
 	then
 		echo "Fetching image: ${full_image_name} (digest ${image_digest})"
-		retry 3 "skopeo copy --override-arch '${oci_arch}' 'docker://${image_name}@${image_digest}' 'oci-archive:${image_file_path}:${full_image_name}'"
+		retry 3 "skopeo copy ${platform_opts} 'docker://${image_name}@${image_digest}' 'oci-archive:${image_file_path}:${full_image_name}'"
 	else
 		echo "Skipping download of existing image: ${full_image_name} (digest ${image_digest})"
 	fi
