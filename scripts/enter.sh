@@ -19,6 +19,19 @@ if [ ! -f buildroot/Makefile ]; then
 fi
 
 TTY_OPTS=""
+EXTRA_OPTS=()
+
+for tree in ${BR2_EXTERNAL_EXTRA}; do
+  if [[ "${tree}" != /* ]] || [ ! -f "${tree}/external.desc" ]; then
+    echo "ERROR: BR2_EXTERNAL_EXTRA entry '${tree}' is not an absolute path to a Buildroot external tree."
+    exit 1
+  fi
+  EXTRA_OPTS+=(-v "${tree}:${tree}")
+done
+
+if [ -n "${BR2_EXTERNAL_EXTRA}" ]; then
+  EXTRA_OPTS+=(-e BR2_EXTERNAL_EXTRA="${BR2_EXTERNAL_EXTRA}")
+fi
 
 if [ -t 0 ]; then
   TTY_OPTS="-it"
@@ -28,4 +41,5 @@ docker run --rm --privileged \
   ${TTY_OPTS} \
   -v "$(pwd):/build" -v "${CACHE_DIR}:/cache" \
   -e BUILDER_UID="${BUILDER_UID}" -e BUILDER_GID="${BUILDER_GID}" \
+  "${EXTRA_OPTS[@]}" \
   hassos:local "${@:-bash}"
