@@ -19,7 +19,7 @@ git commit -m "RaspberryPi: Update kernel to $2 - $1" "${defconfigs[@]}" Documen
 ./scripts/check-kernel-patches.sh
 
 echo
-echo "WARNING: bumping RPi kernel usually requires bump of rpi-firmware"
-echo "package to version from the corresponding branch in raspberrypi/firmware"
-echo "repository (which is usually the stable branch), namely because the DT"
-echo "overlays are copied from this repository"
+echo "NOTE: DT overlays are built from the kernel tree. The rpi-firmware"
+echo "package provides only the boot blobs and doesn't have to match the"
+echo "kernel commit. Check if the new kernel needs newer boot blobs and"
+echo "bump rpi-firmware if it does."
