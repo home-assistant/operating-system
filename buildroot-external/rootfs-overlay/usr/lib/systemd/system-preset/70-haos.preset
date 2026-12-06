@@ -1,3 +1,7 @@
 disable apparmor.service
 
 enable systemd-time-wait-sync.service
+
+# rpc-statd.service pulls in rpcbind.socket when an NFSv3 mount needs locking
+disable rpcbind.service
+disable rpcbind.socket
