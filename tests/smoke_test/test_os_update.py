@@ -32,7 +32,7 @@ def test_init(shell, shell_json):
         supervisor_data = supervisor_info.get("data") if supervisor_info else None
         if supervisor_data and supervisor_data["version"] == supervisor_data["version_latest"]:
             output = "\n".join(shell.run_check("ha os info || true"))
-            if "System is not ready" not in output:
+            if not any(msg in output for msg in ("System is not ready", "Supervisor is not ready yet")):
                 break
 
         sleep(5)
@@ -86,7 +86,7 @@ def test_os_update(shell, shell_json, target):
 
     # temporary needed for OS 17.0 -> 16.x path, where all containers must be re-downloaded
     while True:
-        if check_container_running("hassio_supervisor") and check_container_running("hassio_cli"):
+        if check_container_running("hassio_supervisor"):
             break
 
         sleep(1)
@@ -94,7 +94,7 @@ def test_os_update(shell, shell_json, target):
     # wait for the system to be ready after update
     while True:
         output = "\n".join(shell.run_check("ha os info || true"))
-        if "System is not ready" not in output:
+        if not any(msg in output for msg in ("System is not ready", "Supervisor is not ready yet")):
             break
 
         sleep(1)
@@ -125,7 +125,7 @@ def test_boot_other_slot(shell, shell_json, target):
     # wait for the system to be ready after switching slots
     while True:
         output = "\n".join(shell.run_check("ha os info || true"))
-        if "System is not ready" not in output:
+        if not any(msg in output for msg in ("System is not ready", "Supervisor is not ready yet")):
             break
 
         sleep(1)

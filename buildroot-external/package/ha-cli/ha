@@ -1,0 +1,14 @@
+#!/bin/sh
+# ==============================================================================
+# Run the Home Assistant CLI on the Supervisor socket of the host OS
+# ==============================================================================
+
+SUPERVISOR_SOCKET="/run/supervisor/supervisor/host/supervisor.sock"
+
+if [ ! -S "${SUPERVISOR_SOCKET}" ]; then
+	echo "Supervisor is not ready yet, try again in a moment." >&2
+	exit 1
+fi
+
+export SUPERVISOR_SOCKET
+exec /usr/libexec/ha "$@"

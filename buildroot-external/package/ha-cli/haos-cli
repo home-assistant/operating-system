@@ -24,7 +24,7 @@ trap interrupt INT
 printf "Waiting for the Home Assistant CLI to be ready..."
 
 i=0
-while [ ! "$(docker ps -q -f name=hassio_cli)" ]; do
+while ! timeout 5 ha supervisor info --raw-json >/dev/null 2>&1; do
     sleep 1
 
     if [ $((i % 4)) = 0 ]; then
@@ -40,9 +40,10 @@ while [ ! "$(docker ps -q -f name=hassio_cli)" ]; do
     fi
 done
 
-docker container exec \
-    -ti hassio_cli \
-    /usr/bin/cli.sh
+# Replace the trap with a no-op because Ctrl+C in a REPL command also signals this shell
+trap : INT
+
+ha repl
 
 case $? in
   10)
