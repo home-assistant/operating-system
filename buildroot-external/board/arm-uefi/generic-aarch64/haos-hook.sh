@@ -14,7 +14,7 @@ function haos_pre_image() {
     grub-editenv "${EFIPART_DATA}/EFI/BOOT/grubenv" set A_OK=1
     grub-editenv "${EFIPART_DATA}/EFI/BOOT/grubenv" set A_TRY=0
 
-    cp -r "${EFIPART_DATA}/"* "${BOOT_DATA}/"
+    cp -R "${EFIPART_DATA}/"* "${BOOT_DATA}/"
 }
 
 
