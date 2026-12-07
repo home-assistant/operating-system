@@ -26,6 +26,9 @@ ifneq ($(SOURCE_DATE_EPOCH),)
 export SOURCE_DATE_EPOCH
 endif
 
+# Build paths end up in the image, so only builds in this directory are reproducible
+REPRODUCIBLE_O := /build/output
+
 ################################################################################
 
 SILENT := $(findstring s,$(word 1, $(MAKEFLAGS)))
@@ -64,6 +67,11 @@ $(TARGETS_CONFIG): %-config:
 	$(MAKE) -C $(BUILDROOT) O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL) "$*_defconfig"
 
 $(TARGETS): %: %-config
+	@if [ "$$(realpath -m $(O))" != "$(REPRODUCIBLE_O)" ]; then \
+		echo "$(COLOR_WARN)WARNING: Output directory '$$(realpath -m $(O))' is not '$(REPRODUCIBLE_O)'.$(TERM_RESET)"; \
+		echo "         The build will not be reproducible."; \
+		echo ""; \
+	fi
 	$(call print,$(COLOR_STEP)=== Building $@ ===$(TERM_RESET))
 	$(MAKE) -C $(BUILDROOT) O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL)
 
