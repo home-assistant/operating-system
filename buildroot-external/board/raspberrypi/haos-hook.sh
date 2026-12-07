@@ -20,7 +20,7 @@ function haos_pre_image() {
         cp "${BOARD_DIR}/../cmdline.txt" "${BOOT_DATA}/cmdline.txt"
     fi
     if [ -d "${BINARIES_DIR}/overlays" ]; then
-        cp -r "${BINARIES_DIR}/overlays/" "${BOOT_DATA}/"
+        cp -R "${BINARIES_DIR}/overlays/" "${BOOT_DATA}/"
         touch "${BOOT_DATA}/overlays/README"
     fi
     if ls "${BINARIES_DIR}"/*.dtbo >/dev/null 2>&1; then
