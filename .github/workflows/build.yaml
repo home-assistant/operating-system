@@ -299,6 +299,10 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      # The Makefile takes SOURCE_DATE_EPOCH from the history
+      - name: Fetch commit history
+        run: git fetch --quiet --unshallow --filter=blob:none origin
+
       - name: Setup Python version ${{ env.PYTHON_VERSION }}
         if: ${{ github.event_name != 'release' }}
         uses: actions/setup-python@v7.1.0
