@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jan=20=C4=8Cerm=C3=A1k?= <sairon@sairon.cz>
+Date: Wed, 9 Dec 2026 11:30:00 +0100
+Subject: [PATCH] journald: don't send SYSLOG_TIMESTAMP and
+ CONTAINER_LOG_ORDINAL
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Both fields have a different value on every log line. journald stores
+each distinct field value as a separate data object and indexes it in
+the file's hash table. A unique value per line therefore adds a new
+object and a hash table update in a random place of the journal file
+for every line, which multiplies the writes to storage.
+
+SYSLOG_TIMESTAMP is not read back by the log reader, which uses the
+journal's own realtime timestamp. CONTAINER_LOG_ORDINAL is only used to
+tell when the reader has drained all messages of a stopped container.
+Without it, `docker logs -f` waits for the 5 s drain timeout before it
+exits after the container stops.
+
+Signed-off-by: Jan Čermák <sairon@sairon.cz>
+---
+ daemon/logger/journald/journald.go | 6 +-----
+ 1 file changed, 1 insertion(+), 5 deletions(-)
+
+diff --git a/daemon/logger/journald/journald.go b/daemon/logger/journald/journald.go
+index fafe2caa11..fbcd8c6588 100644
+--- a/daemon/logger/journald/journald.go
++++ b/daemon/logger/journald/journald.go
+@@ -153,9 +153,6 @@ func (s *journald) Log(msg *logger.Message) (err error) {
+ 
+ 	vars := map[string]string{}
+ 	maps.Copy(vars, s.vars)
+-	if !msg.Timestamp.IsZero() {
+-		vars[fieldSyslogTimestamp] = msg.Timestamp.Format(time.RFC3339Nano)
+-	}
+ 	if msg.PLogMetaData != nil {
+ 		vars[fieldPLogID] = msg.PLogMetaData.ID
+ 		vars[fieldPLogOrdinal] = strconv.Itoa(msg.PLogMetaData.Ordinal)
+@@ -165,8 +162,7 @@ func (s *journald) Log(msg *logger.Message) (err error) {
+ 		}
+ 	}
+ 
+-	seq := s.ordinal.Add(1)
+-	vars[fieldLogOrdinal] = strconv.FormatUint(seq, 10)
++	s.ordinal.Add(1)
+ 
+ 	if msg.Source == "stderr" {
+ 		return s.sendToJournal(string(msg.Line), journal.PriErr, vars)
