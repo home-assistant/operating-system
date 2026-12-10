@@ -13,6 +13,7 @@ SUPERVISOR_DATA=/mnt/data/supervisor
 SUPERVISOR_STARTUP_MARKER="/run/supervisor/startup-marker"
 SUPERVISOR_CIDFILE="${SUPERVISOR_DATA}/hassio_supervisor.cid"
 SUPERVISOR_STARTSCRIPT_VERSION="/mnt/data/.haos-supervisor-version"
+SUPERVISOR_STARTSCRIPT_HASH=$(sha256sum "$0" | cut -d ' ' -f 1)
 SUPERVISOR_IMAGE="ghcr.io/home-assistant/${SUPERVISOR_ARCH}-hassio-supervisor"
 
 SUPERVISOR_IMAGE_ID=$(docker images --no-trunc --filter "reference=${SUPERVISOR_IMAGE}:latest" --format "{{.ID}}" || echo "")
@@ -83,8 +84,7 @@ if [ -n "${SUPERVISOR_CONTAINER_ID}" ]; then
     fi
 
     # Start script changed, remove previous container
-    # shellcheck disable=SC3013
-    if [ ! -f "${SUPERVISOR_STARTSCRIPT_VERSION}" ] || [ "${SUPERVISOR_STARTSCRIPT_VERSION}" -nt "$0" ] || [ "${SUPERVISOR_STARTSCRIPT_VERSION}" -ot "$0" ]; then
+    if [ "$(cat "${SUPERVISOR_STARTSCRIPT_VERSION}" 2>/dev/null)" != "${SUPERVISOR_STARTSCRIPT_HASH}" ]; then
         echo "[INFO] Supervisor start script has changed, destroying previous container..."
         docker container rm --force hassio_supervisor || true
         SUPERVISOR_CONTAINER_ID=""
@@ -120,9 +120,9 @@ if [ -z "${SUPERVISOR_CONTAINER_ID}" ]; then
         -e SUPERVISOR_HOST_CLI=1 \
         "${SUPERVISOR_IMAGE}:latest"
 
-    # Store the timestamp of this script. If the script changed, let's
+    # Store the hash of this script. If the script changed, let's
     # recreate the container automatically.
-    touch --reference="$0" "${SUPERVISOR_STARTSCRIPT_VERSION}"
+    echo "${SUPERVISOR_STARTSCRIPT_HASH}" > "${SUPERVISOR_STARTSCRIPT_VERSION}"
 fi
 
 # Run supervisor
