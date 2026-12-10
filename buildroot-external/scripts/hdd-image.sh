@@ -39,6 +39,7 @@ function create_disk_image() {
     # Generate boot FS image - run in a separate step with specific rootpath
     genimage \
       --rootpath "$(path_boot_dir)" \
+      --mcopy "${BR2_EXTERNAL_HAOS_PATH}/scripts/mcopy-sorted" \
       --configdump - \
       --includepath "${BOARD_DIR}:${BR2_EXTERNAL_HAOS_PATH}/genimage" \
       --config images-boot.cfg

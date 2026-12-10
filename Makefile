@@ -14,6 +14,36 @@ else
 override O := $(BUILDDIR)/$(O)
 endif
 
+# Use the date of the last commit that changed the image inputs.
+# Use the newest file mtime when Git is unavailable, e.g. in a worktree.
+ifeq ($(origin SOURCE_DATE_EPOCH),undefined)
+SOURCE_DATE_EPOCH := $(shell git -C $(BUILDDIR) log -1 --format=%ct -- buildroot buildroot-external Dockerfile Makefile 2>/dev/null)
+GIT_SHALLOW := $(shell git -C $(BUILDDIR) rev-parse --is-shallow-repository 2>/dev/null)
+ifeq ($(SOURCE_DATE_EPOCH),)
+SOURCE_DATE_EPOCH := $(shell find $(BUILDROOT_EXTERNAL) $(BUILDDIR)/Dockerfile $(BUILDDIR)/Makefile -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1)
+endif
+endif
+ifneq ($(SOURCE_DATE_EPOCH),)
+export SOURCE_DATE_EPOCH
+endif
+
+# Name the Buildroot version after its release and commit. The string must not
+# depend on the tags or the history depth of the clone.
+ifeq ($(origin BR2_VERSION_FULL),undefined)
+BR2_COMMIT := $(shell git -C $(BUILDROOT) rev-parse HEAD 2>/dev/null | cut -c1-10)
+ifneq ($(BR2_COMMIT),)
+BR2_VERSION_FULL := $(shell sed -n 's/^export BR2_VERSION := //p' $(BUILDROOT)/Makefile)-g$(BR2_COMMIT)
+endif
+endif
+
+BUILDROOT_ARGS := O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL)
+ifneq ($(BR2_VERSION_FULL),)
+BUILDROOT_ARGS += BR2_VERSION_FULL=$(BR2_VERSION_FULL)
+endif
+
+# Build paths end up in the image, so only builds in this directory are reproducible
+REPRODUCIBLE_O := /build/output
+
 ################################################################################
 
 SILENT := $(findstring s,$(word 1, $(MAKEFLAGS)))
@@ -26,6 +56,24 @@ COLOR_STEP := $(shell tput smso 2>/dev/null)
 COLOR_WARN := $(shell (tput setab 3; tput setaf 0) 2>/dev/null)
 TERM_RESET := $(shell tput sgr0 2>/dev/null)
 
+define check_reproducible
+	@if [ "$$(realpath -m $(O))" != "$(REPRODUCIBLE_O)" ]; then \
+		echo "$(COLOR_WARN)WARNING: Output directory '$$(realpath -m $(O))' is not '$(REPRODUCIBLE_O)'.$(TERM_RESET)"; \
+		echo "         The build will not be reproducible."; \
+		echo ""; \
+	fi
+	@if [ -z "$(BR2_VERSION_FULL)" ]; then \
+		echo "$(COLOR_WARN)WARNING: Cannot get the Buildroot commit from Git.$(TERM_RESET)"; \
+		echo "         The build will not be reproducible."; \
+		echo ""; \
+	fi
+	@if [ "$(GIT_SHALLOW)" = "true" ]; then \
+		echo "$(COLOR_WARN)WARNING: The Git clone is shallow, SOURCE_DATE_EPOCH may be wrong.$(TERM_RESET)"; \
+		echo "         The build will not be reproducible."; \
+		echo ""; \
+	fi
+endef
+
 ################################################################################
 
 .NOTPARALLEL: $(TARGETS) $(TARGETS_CONFIG) default
@@ -35,11 +83,12 @@ TERM_RESET := $(shell tput sgr0 2>/dev/null)
 # fallback target when target undefined here is given
 .DEFAULT:
 	$(call print,$(COLOR_STEP)=== Falling back to Buildroot target '$@' ===$(TERM_RESET))
-	$(MAKE) -C $(BUILDROOT) O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL) "$@"
+	$(MAKE) -C $(BUILDROOT) $(BUILDROOT_ARGS) "$@"
 
 # default target when no target is given - must be first in Makefile
 default:
-	$(MAKE) -C $(BUILDROOT) O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL)
+	$(check_reproducible)
+	$(MAKE) -C $(BUILDROOT) $(BUILDROOT_ARGS)
 
 $(TARGETS_CONFIG): %-config:
 	@if [ -f $(O)/.config ] && ! grep -q 'BR2_DEFCONFIG="$(DEFCONFIG_DIR)/$*_defconfig"' $(O)/.config; then \
@@ -49,14 +98,15 @@ $(TARGETS_CONFIG): %-config:
 		bash -c 'read -t 10 -p "Waiting 10s, press enter to continue or Ctrl-C to abort..."' || true; \
 	fi
 	$(call print,$(COLOR_STEP)=== Using $*_defconfig ===$(TERM_RESET))
-	$(MAKE) -C $(BUILDROOT) O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL) "$*_defconfig"
+	$(MAKE) -C $(BUILDROOT) $(BUILDROOT_ARGS) "$*_defconfig"
 
 $(TARGETS): %: %-config
+	$(check_reproducible)
 	$(call print,$(COLOR_STEP)=== Building $@ ===$(TERM_RESET))
-	$(MAKE) -C $(BUILDROOT) O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL)
+	$(MAKE) -C $(BUILDROOT) $(BUILDROOT_ARGS)
 
 buildroot-help:
-	$(MAKE) -C $(BUILDROOT) O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL) help
+	$(MAKE) -C $(BUILDROOT) $(BUILDROOT_ARGS) help
 
 help:
 	@echo "Run 'make <target>' to build a target image."
