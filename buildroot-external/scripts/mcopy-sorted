@@ -1,0 +1,39 @@
+#!/bin/bash
+# Replace mcopy in genimage: mcopy -sp -i IMAGE SOURCE... TARGET
+# Copy directory trees in byte order, so the FAT layout does not depend on
+# the directory order of the build filesystem or on the locale.
+set -euo pipefail
+
+export LC_ALL=C MTOOLS_SKIP_CHECK=1
+
+if [ "$#" -lt 5 ] || [ "$2" != "-i" ]; then
+    echo "Usage: $0 -sp -i IMAGE SOURCE... TARGET" >&2
+    exit 1
+fi
+
+image="$3"
+shift 3
+target="${!#}"
+mapfile -d '' -t sources < <(printf '%s\0' "${@:1:$#-1}" | sort -z)
+
+copy() {
+    local src="$1" dst="$2" entry
+
+    if [ ! -d "${src}" ]; then
+        mcopy -p -i "${image}" "${src}" "${dst}"
+        return
+    fi
+
+    mmd -i "${image}" "${dst}"
+    while IFS= read -r -d '' entry; do
+        copy "${src}/${entry}" "${dst}/${entry}"
+    done < <(find "${src}/" -mindepth 1 -maxdepth 1 -printf '%P\0' | sort -z)
+}
+
+for src in "${sources[@]}"; do
+    if [ "${#sources[@]}" -eq 1 ] && [ "${target}" != "::" ]; then
+        copy "${src}" "${target}"
+    else
+        copy "${src}" "${target%/}/$(basename "${src}")"
+    fi
+done
