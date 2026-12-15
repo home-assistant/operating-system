@@ -29,6 +29,15 @@ HASSIO_SUPERVISOR_VERSION_URL = $(HASSIO_VERSION_URL_TEMPLATE)
 endif
 endif
 
+# The Supervisor accepts only one of the two update source overrides
+ifeq ($(BR2_PACKAGE_HASSIO),y)
+ifneq ($(HASSIO_SUPERVISOR_VERSION_URL),)
+ifneq ($(HASSIO_OS_UPDATE_REPO),)
+$(error BR2_PACKAGE_HASSIO_OS_UPDATE_REPO can't be combined with an http(s) BR2_PACKAGE_HASSIO_VERSION_URL)
+endif
+endif
+endif
+
 HASSIO_CONTAINER_IMAGES_ARCH = supervisor dns audio observer core \
 	$(call qstrip,$(BR2_PACKAGE_HASSIO_EXTRA_IMAGES))
 

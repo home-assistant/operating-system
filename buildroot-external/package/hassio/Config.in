@@ -47,6 +47,8 @@ config BR2_PACKAGE_HASSIO_OS_UPDATE_REPO
 	  SUPERVISOR_OS_UPDATE_REPO. Leave empty to take OS updates
 	  from the version file.
 
+	  Can't be combined with an http(s) version file URL.
+
 choice
 	prompt "Default Channel"
 	default BR2_PACKAGE_HASSIO_CHANNEL_STABLE
