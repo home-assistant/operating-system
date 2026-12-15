@@ -12,26 +12,26 @@ Signed-off-by: Pascal Vizeli <pvizeli@syshack.ch>
  create mode 100644 cmd/fileenv.c
 
 diff --git a/cmd/Kconfig b/cmd/Kconfig
-index 322ebe600c5..1908e0e9601 100644
+index ff90a87024c..c45e8ff1fde 100644
 --- a/cmd/Kconfig
 +++ b/cmd/Kconfig
-@@ -1927,6 +1927,11 @@ config CMD_XXD
- 	help
- 	  Print file as hexdump to standard output
+@@ -1955,6 +1955,11 @@ config CMD_SETEXPR_FMT
+ 	  Evaluate format string expression and store result in an environment
+ 	  variable.
  
 +config CMD_FILEENV
 +	bool "fileenv"
 +	help
 +	   Read a file into memory and store it to env.
 +
- endmenu
- 
- if NET || NET_LWIP
+ config CMD_XXD
+ 	bool "xxd"
+ 	help
 diff --git a/cmd/Makefile b/cmd/Makefile
-index 4cd13d4fa6e..95b9a883997 100644
+index ce772e5555b..94d261c57aa 100644
 --- a/cmd/Makefile
 +++ b/cmd/Makefile
-@@ -176,6 +176,7 @@ obj-$(CONFIG_CMD_SHA1SUM) += sha1sum.o
+@@ -175,6 +175,7 @@ obj-$(CONFIG_CMD_SHA1SUM) += sha1sum.o
  obj-$(CONFIG_CMD_SEAMA) += seama.o
  obj-$(CONFIG_CMD_SETEXPR) += setexpr.o
  obj-$(CONFIG_CMD_SETEXPR_FMT) += printf.o
