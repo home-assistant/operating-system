@@ -23,10 +23,10 @@ Cc: Wesley Sheng <wesleyshenggit@sina.com>
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/drivers/nvme/nvme.c b/drivers/nvme/nvme.c
-index 2b14437f69c..1a1e8381bdc 100644
+index c815a967137..683d59a7b60 100644
 --- a/drivers/nvme/nvme.c
 +++ b/drivers/nvme/nvme.c
-@@ -52,7 +52,7 @@ static int nvme_setup_prps(struct nvme_dev *dev, u64 *prp2,
+@@ -69,7 +69,7 @@ static int nvme_setup_prps(struct nvme_dev *dev, u64 *prp2,
  	u64 *prp_pool;
  	int length = total_len;
  	int i, nprps;

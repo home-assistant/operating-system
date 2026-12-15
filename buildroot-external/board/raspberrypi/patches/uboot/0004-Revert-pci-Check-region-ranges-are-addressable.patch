@@ -15,7 +15,7 @@ Signed-off-by: Stefan Agner <stefan@agner.ch>
  1 file changed, 1 insertion(+), 16 deletions(-)
 
 diff --git a/drivers/pci/pci-uclass.c b/drivers/pci/pci-uclass.c
-index 83b76d01f24..52d63aefc37 100644
+index 4bdd1f7477f..f56be6acc70 100644
 --- a/drivers/pci/pci-uclass.c
 +++ b/drivers/pci/pci-uclass.c
 @@ -1087,22 +1087,7 @@ static int decode_regions(struct pci_controller *hose, ofnode parent_node,
