@@ -11,6 +11,12 @@ DEFCONFIGS := $(foreach tree,$(BR2_EXTERNAL_ALL),$(wildcard $(tree)/configs/*_de
 TARGETS := $(notdir $(patsubst %_defconfig,%,$(DEFCONFIGS)))
 TARGETS_CONFIG := $(notdir $(patsubst %_defconfig,%-config,$(DEFCONFIGS)))
 
+# Board names must be unique across all external trees
+DUPLICATE_TARGETS := $(sort $(foreach t,$(TARGETS),$(if $(filter-out 1,$(words $(filter $(t),$(TARGETS)))),$(t))))
+ifneq ($(DUPLICATE_TARGETS),)
+$(error Defconfigs found in more than one external tree: $(DUPLICATE_TARGETS))
+endif
+
 # Set O variable if not already done on the command line
 ifneq ("$(origin O)", "command line")
 O := $(BUILDDIR)/output
