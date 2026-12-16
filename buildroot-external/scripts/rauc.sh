@@ -17,15 +17,18 @@ if [ -n "${RAUC_INTERMEDIATE}" ]; then
 fi
 
 function prepare_rauc_signing() {
-    if [ ! -f "${RAUC_KEY}" ]; then
-        # Generate a key only for the default paths, so a wrong path in board meta can't overwrite a real certificate
-        if [ "${RAUC_KEY}" != "${RAUC_KEY_DEFAULT}" ] || [ "${RAUC_CERT}" != "${RAUC_CERT_DEFAULT}" ]; then
-            echo "ERROR: RAUC signing key '${RAUC_KEY}' not found." >&2
-            exit 1
-        fi
-        echo "Generating a self-signed certificate for development"
-        "${BR2_EXTERNAL_HAOS_PATH}"/scripts/generate-signing-key.sh "${RAUC_CERT}" "${RAUC_KEY}"
+    if [ -f "${RAUC_KEY}" ] && [ -f "${RAUC_CERT}" ]; then
+        return
     fi
+
+    # Generate a key pair only when both default files are missing, so an existing key or certificate is never overwritten
+    if [ "${RAUC_KEY}" != "${RAUC_KEY_DEFAULT}" ] || [ "${RAUC_CERT}" != "${RAUC_CERT_DEFAULT}" ] \
+        || [ -e "${RAUC_KEY}" ] || [ -e "${RAUC_CERT}" ]; then
+        echo "ERROR: RAUC signing key '${RAUC_KEY}' or certificate '${RAUC_CERT}' not found." >&2
+        exit 1
+    fi
+    echo "Generating a self-signed certificate for development"
+    "${BR2_EXTERNAL_HAOS_PATH}"/scripts/generate-signing-key.sh "${RAUC_CERT}" "${RAUC_KEY}"
 }
 
 
