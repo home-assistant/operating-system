@@ -18,6 +18,42 @@ config BR2_PACKAGE_HASSIO_MACHINE
 	help
 	  Machine to pull containers for (used for landing page).
 
+config BR2_PACKAGE_HASSIO_VERSION_URL
+	string "Version file URL"
+	default "https://version.home-assistant.io/{channel}.json"
+	help
+	  URL of the version file that lists the Supervisor, plugin
+	  and Core versions and their image names. {channel} is
+	  replaced with the update channel.
+
+	  The build fetches the preinstalled images from this file.
+	  When the URL differs from the default and is an http(s) URL,
+	  the OS passes it to the Supervisor as SUPERVISOR_VERSION_URL.
+	  A file:// URL is used at build time only.
+	  Its version file must keep the upstream Supervisor image.
+
+	  In the image names of the version file, {machine} in
+	  images.core is replaced with the Supervisor machine. {arch}
+	  in all other images is replaced with the Supervisor
+	  architecture.
+
+config BR2_PACKAGE_HASSIO_EXTRA_IMAGES
+	string "Additional preloaded images"
+	help
+	  Space separated names of additional images from the version
+	  file to preload on the data partition, for example
+	  "multicast" for a Supervisor that still requires it.
+
+config BR2_PACKAGE_HASSIO_OS_UPDATE_REPO
+	string "OS update GitHub repository"
+	help
+	  GitHub repository (owner/repo) whose releases provide OS
+	  updates. When set, the OS passes it to the Supervisor as
+	  SUPERVISOR_OS_UPDATE_REPO. Leave empty to take OS updates
+	  from the version file.
+
+	  Can't be combined with an http(s) version file URL.
+
 choice
 	prompt "Default Channel"
 	default BR2_PACKAGE_HASSIO_CHANNEL_STABLE

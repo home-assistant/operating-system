@@ -14,8 +14,10 @@ SUPERVISOR_STARTUP_MARKER="/run/supervisor/startup-marker"
 SUPERVISOR_CIDFILE="${SUPERVISOR_DATA}/hassio_supervisor.cid"
 SUPERVISOR_STARTSCRIPT_VERSION="/mnt/data/.haos-supervisor-version"
 SUPERVISOR_STARTSCRIPT_LABEL="io.hass.os.startscript"
-SUPERVISOR_STARTSCRIPT_HASH=$( { cat "$0"; echo "${SUPERVISOR_MACHINE} ${SUPERVISOR_ARCH}"; } | sha256sum | cut -d ' ' -f 1)
-SUPERVISOR_IMAGE="ghcr.io/home-assistant/${SUPERVISOR_ARCH}-hassio-supervisor"
+SUPERVISOR_STARTSCRIPT_HASH=$( { cat "$0"; echo "${SUPERVISOR_MACHINE} ${SUPERVISOR_ARCH} ${SUPERVISOR_VERSION_URL} ${SUPERVISOR_OS_UPDATE_REPO}"; } | sha256sum | cut -d ' ' -f 1)
+SUPERVISOR_IMAGE="${SUPERVISOR_IMAGE:-ghcr.io/home-assistant/${SUPERVISOR_ARCH}-hassio-supervisor}"
+VERSION_URL="${SUPERVISOR_VERSION_URL:-}"
+[ -n "${VERSION_URL}" ] || VERSION_URL="https://version.home-assistant.io/{channel}.json"
 
 SUPERVISOR_IMAGE_ID=$(docker images --no-trunc --filter "reference=${SUPERVISOR_IMAGE}:latest" --format "{{.ID}}" || echo "")
 SUPERVISOR_CONTAINER_ID=$(docker inspect --format='{{.Image}}' hassio_supervisor || echo "")
@@ -48,22 +50,29 @@ if [ -z "${SUPERVISOR_IMAGE_ID}" ]; then
     # Using updater information instead of config. If the config version is
     # broken, this creates a way back (e.g., bad release).
     SUPERVISOR_VERSION=$(jq -r '.supervisor // "stable"' "${SUPERVISOR_DATA}/updater.json" || echo "stable")
+    SUPERVISOR_PULL_IMAGE=$(jq -r '.image.supervisor // empty' "${SUPERVISOR_DATA}/updater.json" || echo "")
 
     # Get version from stable channel in case we have no local version
     # information. Retry for a while: especially on first boot after a data
     # wipe this can race with time synchronization (TLS fails until the
     # clock is correct) or run before the network is fully up.
     if [ "${SUPERVISOR_VERSION}" = "stable" ]; then
-        STABLE_JSON="$(curl -fSs --retry 5 --retry-delay 10 --retry-all-errors --max-time 30 --location https://version.home-assistant.io/stable.json)"
+        STABLE_JSON="$(curl -fSs --retry 5 --retry-delay 10 --retry-all-errors --max-time 30 --location "$(printf '%s' "${VERSION_URL}" | sed 's/{channel}/stable/g')")"
         SUPERVISOR_VERSION="$(printf '%s' "${STABLE_JSON}" | jq -e -r '.supervisor')"
+        SUPERVISOR_PULL_IMAGE="$(printf '%s' "${STABLE_JSON}" | jq -r '.images.supervisor // empty')"
     fi
 
-    echo "[WARNING] Supervisor image missing, downloading a fresh one: ${SUPERVISOR_VERSION}"
+    # Pull the image the version file names. It can differ from the image name
+    # in os-release when the Supervisor image has moved.
+    SUPERVISOR_PULL_IMAGE=$(printf '%s' "${SUPERVISOR_PULL_IMAGE}" | sed "s/{arch}/${SUPERVISOR_ARCH}/g")
+    [ -n "${SUPERVISOR_PULL_IMAGE}" ] || SUPERVISOR_PULL_IMAGE="${SUPERVISOR_IMAGE}"
+
+    echo "[WARNING] Supervisor image missing, downloading a fresh one: ${SUPERVISOR_PULL_IMAGE}:${SUPERVISOR_VERSION}"
 
     # Pull in the Supervisor
-    if docker pull "${SUPERVISOR_IMAGE}:${SUPERVISOR_VERSION}"; then
-        # Tag as latest
-        docker tag "${SUPERVISOR_IMAGE}:${SUPERVISOR_VERSION}" "${SUPERVISOR_IMAGE}:latest"
+    if docker pull "${SUPERVISOR_PULL_IMAGE}:${SUPERVISOR_VERSION}"; then
+        # Tag as latest under the name this script starts
+        docker tag "${SUPERVISOR_PULL_IMAGE}:${SUPERVISOR_VERSION}" "${SUPERVISOR_IMAGE}:latest"
     else
         # Pull failed, updater info might be corrupted or the release might have
         # been removed from the container registry, delete the updater info
@@ -99,6 +108,17 @@ if [ -z "${SUPERVISOR_CONTAINER_ID}" ]; then
     # file is present. Single instance is ensured by other code paths.
     [ -f "${SUPERVISOR_CIDFILE}" ] && rm -f "${SUPERVISOR_CIDFILE}"
 
+    # Pass the overrides by name, so Docker reads the values from the environment
+    SUPERVISOR_UPDATE_ENV=""
+    if [ -n "${SUPERVISOR_VERSION_URL}" ]; then
+        export SUPERVISOR_VERSION_URL
+        SUPERVISOR_UPDATE_ENV="${SUPERVISOR_UPDATE_ENV} -e SUPERVISOR_VERSION_URL"
+    fi
+    if [ -n "${SUPERVISOR_OS_UPDATE_REPO}" ]; then
+        export SUPERVISOR_OS_UPDATE_REPO
+        SUPERVISOR_UPDATE_ENV="${SUPERVISOR_UPDATE_ENV} -e SUPERVISOR_OS_UPDATE_REPO"
+    fi
+
     echo "[INFO] Creating a new Supervisor container..."
     # shellcheck disable=SC2086
     docker container create \
@@ -121,6 +141,7 @@ if [ -z "${SUPERVISOR_CONTAINER_ID}" ]; then
         -e SUPERVISOR_NAME=hassio_supervisor \
         -e SUPERVISOR_MACHINE=${SUPERVISOR_MACHINE} \
         -e SUPERVISOR_HOST_CLI=1 \
+        ${SUPERVISOR_UPDATE_ENV} \
         "${SUPERVISOR_IMAGE}:latest"
 
     # Remove the marker of older OS versions, so they recreate the container

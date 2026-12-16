@@ -2,16 +2,26 @@ BUILDDIR:=$(shell pwd)
 
 BUILDROOT=$(BUILDDIR)/buildroot
 BUILDROOT_EXTERNAL=$(BUILDDIR)/buildroot-external
-DEFCONFIG_DIR = $(BUILDROOT_EXTERNAL)/configs
+# Additional Buildroot external trees (space separated absolute paths)
+BR2_EXTERNAL_EXTRA ?=
+BR2_EXTERNAL_ALL = $(strip $(BUILDROOT_EXTERNAL) $(BR2_EXTERNAL_EXTRA))
 
-TARGETS := $(notdir $(patsubst %_defconfig,%,$(wildcard $(DEFCONFIG_DIR)/*_defconfig)))
-TARGETS_CONFIG := $(notdir $(patsubst %_defconfig,%-config,$(wildcard $(DEFCONFIG_DIR)/*_defconfig)))
+DEFCONFIGS := $(foreach tree,$(BR2_EXTERNAL_ALL),$(wildcard $(tree)/configs/*_defconfig))
+
+TARGETS := $(notdir $(patsubst %_defconfig,%,$(DEFCONFIGS)))
+TARGETS_CONFIG := $(notdir $(patsubst %_defconfig,%-config,$(DEFCONFIGS)))
+
+# Board names must be unique across all external trees
+DUPLICATE_TARGETS := $(sort $(foreach t,$(TARGETS),$(if $(filter-out 1,$(words $(filter $(t),$(TARGETS)))),$(t))))
+ifneq ($(DUPLICATE_TARGETS),)
+$(error Defconfigs found in more than one external tree: $(DUPLICATE_TARGETS))
+endif
 
 # Set O variable if not already done on the command line
 ifneq ("$(origin O)", "command line")
 O := $(BUILDDIR)/output
 else
-override O := $(BUILDDIR)/$(O)
+override O := $(if $(filter /%,$(O)),$(O),$(BUILDDIR)/$(O))
 endif
 
 # Use the date of the last commit that changed the image inputs.
@@ -36,7 +46,7 @@ BR2_VERSION_FULL := $(shell sed -n 's/^export BR2_VERSION := //p' $(BUILDROOT)/M
 endif
 endif
 
-BUILDROOT_ARGS := O=$(O) BR2_EXTERNAL=$(BUILDROOT_EXTERNAL)
+BUILDROOT_ARGS := O=$(O) BR2_EXTERNAL="$(BR2_EXTERNAL_ALL)"
 ifneq ($(BR2_VERSION_FULL),)
 BUILDROOT_ARGS += BR2_VERSION_FULL=$(BR2_VERSION_FULL)
 endif
@@ -91,7 +101,7 @@ default:
 	$(MAKE) -C $(BUILDROOT) $(BUILDROOT_ARGS)
 
 $(TARGETS_CONFIG): %-config:
-	@if [ -f $(O)/.config ] && ! grep -q 'BR2_DEFCONFIG="$(DEFCONFIG_DIR)/$*_defconfig"' $(O)/.config; then \
+	@if [ -f $(O)/.config ] && ! grep -q 'BR2_DEFCONFIG=".*/$*_defconfig"' $(O)/.config; then \
 		echo "$(COLOR_WARN)WARNING: Output directory '$(O)' already contains files for another target!$(TERM_RESET)"; \
 		echo "         Before running build for a different target, run 'make distclean' first."; \
 		echo ""; \

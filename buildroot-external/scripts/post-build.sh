@@ -20,6 +20,13 @@ install_tini_docker
 setup_localtime
 setup_vconsole
 
+# The hassio configure step writes this file, and an existing output directory skips it
+supervisor_release=$(echo "${BUILD_DIR}"/hassio-*/os-release.supervisor)
+if [ ! -f "${supervisor_release}" ]; then
+    echo "ERROR: ${supervisor_release} is missing. Run 'make hassio-dirclean' and build again." >&2
+    exit 1
+fi
+
 # Write os-release
 # shellcheck disable=SC2153
 (
@@ -34,6 +41,8 @@ setup_vconsole
     echo "VARIANT_ID=${BOARD_ID}"
     echo "SUPERVISOR_MACHINE=${SUPERVISOR_MACHINE}"
     echo "SUPERVISOR_ARCH=${SUPERVISOR_ARCH}"
+    # Supervisor image name and update source overrides from the hassio package
+    cat "${supervisor_release}"
 ) > "${TARGET_DIR}/usr/lib/os-release"
 
 # Write machine-info

@@ -49,6 +49,11 @@ function prune_unused_firmware() {
     local validated_kernels=("6.18")
     local kernel_dirs kernel declared_firmware
 
+    if [ "${PRUNE_FIRMWARE:-true}" != "true" ]; then
+        echo "Firmware pruning disabled by board meta"
+        return 0
+    fi
+
     kernel_dirs=("${TARGET_DIR}"/usr/lib/modules/*/)
     kernel=$(basename "${kernel_dirs[0]}")
     if [ "${#kernel_dirs[@]}" -ne 1 ] || ! [[ "${kernel}" =~ ^([0-9]+\.[0-9]+)\. ]]; then

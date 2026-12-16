@@ -9,6 +9,11 @@ docker_version=$4
 data_img="${dst_dir}/data.ext4"
 data_dir="${build_dir}/data"
 
+# shellcheck disable=SC1091,SC2153
+supervisor_image=$(. "${build_dir}/os-release.supervisor" && echo "${SUPERVISOR_IMAGE}")
+# shellcheck disable=SC1091,SC2153
+version_url=$(. "${build_dir}/os-release.supervisor" && echo "${SUPERVISOR_VERSION_URL}")
+
 APPARMOR_URL="https://version.home-assistant.io/apparmor_${channel}.txt"
 
 # Make image
@@ -38,7 +43,19 @@ container=$(docker run --privileged -e DOCKER_TLS_CERTDIR="" \
     -v "${build_dir}":/build \
     -d "docker:${docker_version}-dind" --feature containerd-snapshotter --data-root /mnt/data/docker)
 
-docker exec "${container}" sh /build/dind-import-containers.sh
+docker exec "${container}" sh /build/dind-import-containers.sh "${supervisor_image}"
+
+# Seed the image names of a custom version file, so the Supervisor finds the
+# preloaded images before it fetches the version file
+if [ -n "${version_url}" ]; then
+    jq --arg channel "${channel}" '{
+        channel: $channel,
+        image: .images | {homeassistant: .core, supervisor, cli, dns, audio, observer, multicast}
+            | with_entries(select(.value != null))
+    }' "${build_dir}/version.json" > "${build_dir}/updater.json"
+else
+    jq -n --arg channel "${channel}" '{channel: $channel}' > "${build_dir}/updater.json"
+fi
 
 sudo bash -ex <<EOF
 # Indicator for docker-prepare.service to use the containerd snapshotter
@@ -48,8 +65,8 @@ touch "${data_dir}/.docker-use-containerd-snapshotter"
 mkdir -p "${data_dir}/supervisor/apparmor"
 curl -fsL -o "${data_dir}/supervisor/apparmor/hassio-supervisor" "${APPARMOR_URL}"
 
-# Persist build-time updater channel
-jq -n --arg channel "${channel}" '{"channel": \$channel}' > "${data_dir}/supervisor/updater.json"
+# Persist build-time updater data
+cp "${build_dir}/updater.json" "${data_dir}/supervisor/updater.json"
 EOF
 
 # Tear down docker and unmount the data partition before shrinking

@@ -41,7 +41,7 @@ fi
 
 if CMD="$(command -v "$1")"; then
   shift
-  sudo -H -u ${USER} "$CMD" "$@"
+  sudo --preserve-env=BR2_EXTERNAL_EXTRA -H -u ${USER} "$CMD" "$@"
 else
   echo "Command not found: $1"
   exit 1

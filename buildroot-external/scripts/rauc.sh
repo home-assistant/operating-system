@@ -1,15 +1,34 @@
 #!/bin/bash
 set -e
 
+# Board meta can override the signing material, see
+# https://contributors.home-assistant.io/os/operating-system/board-metadata/
+RAUC_KEY_DEFAULT="/build/key.pem"
+RAUC_CERT_DEFAULT="/build/cert.pem"
+RAUC_KEY="${RAUC_KEY:-${RAUC_KEY_DEFAULT}}"
+RAUC_CERT="${RAUC_CERT:-${RAUC_CERT_DEFAULT}}"
+RAUC_KEYRING="${RAUC_KEYRING:-}"
+# An empty RAUC_INTERMEDIATE in board meta signs bundles without an intermediate
+RAUC_INTERMEDIATE="${RAUC_INTERMEDIATE-${BR2_EXTERNAL_HAOS_PATH}/ota/rel-ca-xsign-oldroot.cert.pem}"
+RAUC_EXTRAARGS=""
+if [ -n "${RAUC_INTERMEDIATE}" ]; then
+    # shellcheck disable=SC2034
+    RAUC_EXTRAARGS="--intermediate='${RAUC_INTERMEDIATE}'"
+fi
 
 function prepare_rauc_signing() {
-    local key="/build/key.pem"
-    local cert="/build/cert.pem"
-
-    if [ ! -f "${key}" ]; then
-        echo "Generating a self-signed certificate for development"
-        "${BR2_EXTERNAL_HAOS_PATH}"/scripts/generate-signing-key.sh "${cert}" "${key}"
+    if [ -f "${RAUC_KEY}" ] && [ -f "${RAUC_CERT}" ]; then
+        return
     fi
+
+    # Generate a key pair only when both default files are missing, so an existing key or certificate is never overwritten
+    if [ "${RAUC_KEY}" != "${RAUC_KEY_DEFAULT}" ] || [ "${RAUC_CERT}" != "${RAUC_CERT_DEFAULT}" ] \
+        || [ -e "${RAUC_KEY}" ] || [ -e "${RAUC_CERT}" ]; then
+        echo "ERROR: RAUC signing key '${RAUC_KEY}' or certificate '${RAUC_CERT}' not found." >&2
+        exit 1
+    fi
+    echo "Generating a self-signed certificate for development"
+    "${BR2_EXTERNAL_HAOS_PATH}"/scripts/generate-signing-key.sh "${RAUC_CERT}" "${RAUC_KEY}"
 }
 
 
@@ -30,20 +49,24 @@ function write_rauc_config() {
 
 
 function install_rauc_certs() {
-    local cert="/build/cert.pem"
+    local keyring="${RAUC_KEYRING}"
+    local verify_ca="${RAUC_KEYRING}"
 
-    if [ "${DEPLOYMENT}" == "development" ]; then
-        # Contains development and release certificate
-        cp "${BR2_EXTERNAL_HAOS_PATH}/ota/dev-ca.pem" "${TARGET_DIR}/etc/rauc/keyring.pem"
-    else
-        cp "${BR2_EXTERNAL_HAOS_PATH}/ota/rel-ca.pem" "${TARGET_DIR}/etc/rauc/keyring.pem"
+    if [ -z "${keyring}" ]; then
+        # dev-ca.pem contains both the development and the release CA
+        verify_ca="${BR2_EXTERNAL_HAOS_PATH}/ota/dev-ca.pem"
+        if [ "${DEPLOYMENT}" == "development" ]; then
+            keyring="${BR2_EXTERNAL_HAOS_PATH}/ota/dev-ca.pem"
+        else
+            keyring="${BR2_EXTERNAL_HAOS_PATH}/ota/rel-ca.pem"
+        fi
     fi
+    cp "${keyring}" "${TARGET_DIR}/etc/rauc/keyring.pem"
 
-    # Add local self-signed certificate (if not trusted by the dev or release
-    # certificate it is a self-signed certificate, dev-ca.pem contains both)
-    if ! openssl verify -CAfile "${BR2_EXTERNAL_HAOS_PATH}/ota/dev-ca.pem" -no-CApath "${cert}"; then
+    # Add the signing certificate when no CA in the keyring trusts it
+    if ! openssl verify -CAfile "${verify_ca}" -no-CApath "${RAUC_CERT}"; then
         echo "Adding self-signed certificate to keyring."
-        openssl x509 -in "${cert}" -text >> "${TARGET_DIR}/etc/rauc/keyring.pem"
+        openssl x509 -in "${RAUC_CERT}" -text >> "${TARGET_DIR}/etc/rauc/keyring.pem"
     fi
 }
 
