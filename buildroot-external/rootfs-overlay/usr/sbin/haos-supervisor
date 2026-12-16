@@ -50,6 +50,7 @@ if [ -z "${SUPERVISOR_IMAGE_ID}" ]; then
     # Using updater information instead of config. If the config version is
     # broken, this creates a way back (e.g., bad release).
     SUPERVISOR_VERSION=$(jq -r '.supervisor // "stable"' "${SUPERVISOR_DATA}/updater.json" || echo "stable")
+    SUPERVISOR_PULL_IMAGE=$(jq -r '.image.supervisor // empty' "${SUPERVISOR_DATA}/updater.json" || echo "")
 
     # Get version from stable channel in case we have no local version
     # information. Retry for a while: especially on first boot after a data
@@ -58,14 +59,20 @@ if [ -z "${SUPERVISOR_IMAGE_ID}" ]; then
     if [ "${SUPERVISOR_VERSION}" = "stable" ]; then
         STABLE_JSON="$(curl -fSs --retry 5 --retry-delay 10 --retry-all-errors --max-time 30 --location "$(printf '%s' "${VERSION_URL}" | sed 's/{channel}/stable/g')")"
         SUPERVISOR_VERSION="$(printf '%s' "${STABLE_JSON}" | jq -e -r '.supervisor')"
+        SUPERVISOR_PULL_IMAGE="$(printf '%s' "${STABLE_JSON}" | jq -r '.images.supervisor // empty')"
     fi
 
-    echo "[WARNING] Supervisor image missing, downloading a fresh one: ${SUPERVISOR_VERSION}"
+    # Pull the image the version file names. It can differ from the image name
+    # in os-release when the Supervisor image has moved.
+    SUPERVISOR_PULL_IMAGE=$(printf '%s' "${SUPERVISOR_PULL_IMAGE}" | sed "s/{arch}/${SUPERVISOR_ARCH}/g")
+    [ -n "${SUPERVISOR_PULL_IMAGE}" ] || SUPERVISOR_PULL_IMAGE="${SUPERVISOR_IMAGE}"
+
+    echo "[WARNING] Supervisor image missing, downloading a fresh one: ${SUPERVISOR_PULL_IMAGE}:${SUPERVISOR_VERSION}"
 
     # Pull in the Supervisor
-    if docker pull "${SUPERVISOR_IMAGE}:${SUPERVISOR_VERSION}"; then
-        # Tag as latest
-        docker tag "${SUPERVISOR_IMAGE}:${SUPERVISOR_VERSION}" "${SUPERVISOR_IMAGE}:latest"
+    if docker pull "${SUPERVISOR_PULL_IMAGE}:${SUPERVISOR_VERSION}"; then
+        # Tag as latest under the name this script starts
+        docker tag "${SUPERVISOR_PULL_IMAGE}:${SUPERVISOR_VERSION}" "${SUPERVISOR_IMAGE}:latest"
     else
         # Pull failed, updater info might be corrupted or the release might have
         # been removed from the container registry, delete the updater info
