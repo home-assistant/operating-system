@@ -14,14 +14,14 @@ the UPDATE_BLOCKED flag. We can still show the hints for CLI usage.
 Signed-off-by: Jan Čermák <sairon@sairon.cz>
 Upstream: not applicable
 ---
- rpi-eeprom-update | 6 ++++--
- 1 file changed, 4 insertions(+), 2 deletions(-)
+ rpi-eeprom-update | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/rpi-eeprom-update b/rpi-eeprom-update
-index 82832a8..609072d 100755
+index b04854b..3a57843 100755
 --- a/rpi-eeprom-update
 +++ b/rpi-eeprom-update
-@@ -460,6 +460,7 @@ checkDependencies() {
+@@ -715,6 +715,7 @@ checkDependencies() {
     BOARD_REVISION=$((0x$BOARD_INFO & 0xf))
  
     if ([ ${BOARD_TYPE} -eq 20 ] || [ ${BOARD_TYPE} -eq 21 ]) && [ "${CM4_ENABLE_RPI_EEPROM_UPDATE}" != '1' ]; then
@@ -29,7 +29,7 @@ index 82832a8..609072d 100755
        # For CM4/CM4S, USB device boot is the recommended method for EEPROM updates.
        echo "rpi-eeprom-update is not enabled by default on CM4(S)."
        echo "The recommended method for flashing the EEPROM is rpiboot."
-@@ -482,7 +483,6 @@ checkDependencies() {
+@@ -737,7 +738,6 @@ checkDependencies() {
           echo "dtoverlay=audremap"
           echo "dtoverlay=spi-gpio40-45"
        echo
@@ -37,14 +37,3 @@ index 82832a8..609072d 100755
     fi
  
     if [ ${BOARD_TYPE} -eq 17 ] && [ ${BOARD_REVISION} -lt 4 ]; then
-@@ -744,7 +744,9 @@ printVersions()
- # status inline instead of only failing once an update is attempted.
- checkUpdateMethod()
- {
--   if blkid | grep -qE "/dev/mmcblk0p1.*LABEL_FATBOOT.*hassos-boot.*TYPE.*vfat"; then
-+   if [ "${UPDATE_BLOCKED}" = 1 ]; then
-+      return
-+   elif blkid | grep -qE "/dev/mmcblk0p1.*LABEL_FATBOOT.*hassos-boot.*TYPE.*vfat"; then
-       # Booting from the SD card - recovery.bin can be staged on /mnt/boot.
-       UPDATE_BLOCKED=0
-    elif [ -n "${BOOTFS}" ]; then

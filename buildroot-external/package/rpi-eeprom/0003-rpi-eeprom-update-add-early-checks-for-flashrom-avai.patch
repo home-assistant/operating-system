@@ -14,14 +14,14 @@ updates as Home Assistant update entities.
 Signed-off-by: Jan Čermák <sairon@sairon.cz>
 Upstream: not applicable
 ---
- rpi-eeprom-update | 57 +++++++++++++++++++++++++++++++++++++++--------
- 1 file changed, 48 insertions(+), 9 deletions(-)
+ rpi-eeprom-update | 69 ++++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 56 insertions(+), 13 deletions(-)
 
 diff --git a/rpi-eeprom-update b/rpi-eeprom-update
-index 354344c..82832a8 100755
+index 3b5d136..b04854b 100755
 --- a/rpi-eeprom-update
 +++ b/rpi-eeprom-update
-@@ -78,6 +78,10 @@ ACTION_UPDATE_BOOTLOADER=0
+@@ -98,6 +98,10 @@ ACTION_UPDATE_BOOTLOADER=0
  ACTION_UPDATE_VL805=0
  CHECKSUMS=''
  
@@ -32,29 +32,37 @@ index 354344c..82832a8 100755
  cleanup() {
     if [ -f "${CHECKSUMS}" ]; then
        rm -f "${CHECKSUMS}"
-@@ -440,12 +444,9 @@ checkDependencies() {
+@@ -691,16 +695,13 @@ checkDependencies() {
  
     # Default to off - in the future Raspberry Pi 5 may default to using flashrom if
     # flashrom is available.
 -   if [ "${AUTO_UPDATE_BOOTLOADER}" = 1 ] || [ -n "${BOOTLOADER_UPDATE_IMAGE}" ]; then
--      [ -z "${RPI_EEPROM_USE_FLASHROM}" ] && RPI_EEPROM_USE_FLASHROM=0
--      if [ "${RPI_EEPROM_USE_FLASHROM}" -eq 1 ] && ! command -v flashrom > /dev/null; then
--         warn "WARNING: flashrom not found. Setting RPI_EEPROM_USE_FLASHROM to 0"
--         RPI_EEPROM_USE_FLASHROM=0
+-      [ -z "${RPI_EEPROM_IMMEDIATE_UPDATE}" ] && RPI_EEPROM_IMMEDIATE_UPDATE=0
+-      if [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" -eq 0 ]; then
+-         # If immediate update is disabled then AB EEPROM is not used
+-         AB_EEPROM=0
 -      fi
-+   [ -z "${RPI_EEPROM_USE_FLASHROM}" ] && RPI_EEPROM_USE_FLASHROM=0
-+   if [ "${RPI_EEPROM_USE_FLASHROM}" -eq 1 ] && ! command -v flashrom > /dev/null; then
-+      die "flashrom not found but RPI_EEPROM_USE_FLASHROM is set to 1."
+-      if [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" -eq 1 ] && [ "${AB_EEPROM}" -ne 1 ] && ! command -v flashrom > /dev/null; then
+-         warn "WARNING: flashrom not found. Setting RPI_EEPROM_IMMEDIATE_UPDATE to 0"
+-         RPI_EEPROM_IMMEDIATE_UPDATE=0
+-      fi
++   [ -z "${RPI_EEPROM_IMMEDIATE_UPDATE}" ] && RPI_EEPROM_IMMEDIATE_UPDATE=0
++   if [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" -eq 0 ]; then
++      # If immediate update is disabled then AB EEPROM is not used
++      AB_EEPROM=0
++   fi
++   if [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" -eq 1 ] && [ "${AB_EEPROM}" -ne 1 ] && ! command -v flashrom > /dev/null; then
++      die "flashrom not found but RPI_EEPROM_IMMEDIATE_UPDATE is set to 1."
     fi
  
     FIRMWARE_IMAGE_DIR="${FIRMWARE_ROOT}-${BCM_CHIP}/${FIRMWARE_RELEASE_STATUS}"
-@@ -720,6 +721,41 @@ printVersions()
+@@ -1000,6 +1001,43 @@ printVersions()
        echo "   CURRENT: ${VL805_CURRENT_VERSION}"
        echo "    LATEST: ${VL805_UPDATE_VERSION}"
     fi
 +
 +   echo ""
-+   if [ "${RPI_EEPROM_USE_FLASHROM}" = 1 ]; then
++   if [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" = 1 ] && [ "${AB_EEPROM}" != 1 ]; then
 +      echo "  FLASHROM: yes"
 +   else
 +      echo "  FLASHROM: no"
@@ -75,14 +83,16 @@ index 354344c..82832a8 100755
 +# status inline instead of only failing once an update is attempted.
 +checkUpdateMethod()
 +{
-+   if blkid | grep -qE "/dev/mmcblk0p1.*LABEL_FATBOOT.*hassos-boot.*TYPE.*vfat"; then
++   if [ "${UPDATE_BLOCKED}" = 1 ]; then
++      return
++   elif blkid /dev/mmcblk0p1 | grep -qE "/dev/mmcblk0p1.*LABEL_FATBOOT.*hassos-boot.*TYPE.*vfat"; then
 +      # Booting from the SD card - recovery.bin can be staged on /mnt/boot.
 +      UPDATE_BLOCKED=0
 +   elif [ -n "${BOOTFS}" ]; then
 +      # BOOTFS explicitly provided via /etc/default/rpi-eeprom-update
 +      UPDATE_BLOCKED=0
-+   elif [ "${RPI_EEPROM_USE_FLASHROM}" = "1" ]; then
-+      # flashrom writes the SPI EEPROM directly, no boot partition required
++   elif [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" = "1" ]; then
++      # The SPI EEPROM is written directly, no boot partition required
 +      UPDATE_BLOCKED=0
 +   else
 +      UPDATE_BLOCKED=1
@@ -90,7 +100,7 @@ index 354344c..82832a8 100755
  }
  
  findBootFS()
-@@ -729,14 +765,17 @@ findBootFS()
+@@ -1009,14 +1047,17 @@ findBootFS()
     # If ${BOOTFS} is not writable OR is not on /dev/mmcblk0 then error because the ROM
     # can only load recovery.bin from the on-board SD-CARD slot or the EEPROM.
  
@@ -99,15 +109,31 @@ index 354344c..82832a8 100755
 +      die "rpi-eeprom-update is only available when booting from an SD card or if flashrom can be used."
 +   fi
 +
-    if blkid | grep -qE "/dev/mmcblk0p1.*LABEL_FATBOOT.*hassos-boot.*TYPE.*vfat"; then
+    if blkid /dev/mmcblk0p1 | grep -qE "/dev/mmcblk0p1.*LABEL_FATBOOT.*hassos-boot.*TYPE.*vfat"; then
        # use HAOS default bootfs location if booting from SD card
        BOOTFS="/mnt/boot"
--   elif [ -z "$BOOTFS" ] && [ "${RPI_EEPROM_USE_FLASHROM}" = "1" ]; then
+-   elif [ -z "$BOOTFS" ] && [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" = "1" ]; then
 +   elif [ -z "$BOOTFS" ]; then
-       # image for flashrom will created in bootfs
+       # image for the immediate update will created in bootfs
        BOOTFS="/mnt/boot"
 -   elif [ -z "$BOOTFS" ]; then
 -      die "rpi-eeprom-update is only available when booting from an SD card or if flashrom can be used."
     fi
  
     # If BOOTFS is not a directory or doesn't contain any .elf files then
+@@ -1192,6 +1233,7 @@ offerUpdatePrompt()
+    [ -t 0 ] && [ -t 1 ] || return 1
+    [ -z "${MACHINE_OUTPUT}" ] || return 1
+    [ "$(id -u)" = "0" ] || return 1
++   [ "${UPDATE_BLOCKED}" = 1 ] && return 1
+    if getBootloaderConfig | grep -q FREEZE_VERSION=1; then
+       return 1
+    fi
+@@ -1305,6 +1347,7 @@ while getopts A:abdhilf:m:ju:rsy option; do
+       AUTO_UPDATE_VL805=1
+       ;;
+    b)
++      checkDependencies
+       findBootFS
+       echo "${BOOTFS}"
+       exit 0
