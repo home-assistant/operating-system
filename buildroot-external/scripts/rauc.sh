@@ -8,7 +8,13 @@ RAUC_CERT_DEFAULT="/build/cert.pem"
 RAUC_KEY="${RAUC_KEY:-${RAUC_KEY_DEFAULT}}"
 RAUC_CERT="${RAUC_CERT:-${RAUC_CERT_DEFAULT}}"
 RAUC_KEYRING="${RAUC_KEYRING:-}"
-RAUC_INTERMEDIATE="${RAUC_INTERMEDIATE:-${BR2_EXTERNAL_HAOS_PATH}/ota/rel-ca-xsign-oldroot.cert.pem}"
+# An empty RAUC_INTERMEDIATE in board meta signs bundles without an intermediate
+RAUC_INTERMEDIATE="${RAUC_INTERMEDIATE-${BR2_EXTERNAL_HAOS_PATH}/ota/rel-ca-xsign-oldroot.cert.pem}"
+RAUC_EXTRAARGS=""
+if [ -n "${RAUC_INTERMEDIATE}" ]; then
+    # shellcheck disable=SC2034
+    RAUC_EXTRAARGS="--intermediate='${RAUC_INTERMEDIATE}'"
+fi
 
 function prepare_rauc_signing() {
     if [ ! -f "${RAUC_KEY}" ]; then
