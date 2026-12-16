@@ -32,6 +32,11 @@ config BR2_PACKAGE_HASSIO_VERSION_URL
 	  A file:// URL is used at build time only.
 	  Its version file must keep the upstream Supervisor image.
 
+	  In the image names of the version file, {machine} in
+	  images.core is replaced with the Supervisor machine. {arch}
+	  in all other images is replaced with the Supervisor
+	  architecture.
+
 config BR2_PACKAGE_HASSIO_EXTRA_IMAGES
 	string "Additional preloaded images"
 	help
