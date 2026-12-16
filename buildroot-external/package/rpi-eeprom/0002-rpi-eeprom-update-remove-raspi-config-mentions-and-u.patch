@@ -14,31 +14,49 @@ release.
 Signed-off-by: Jan Čermák <sairon@sairon.cz>
 Upstream: not applicable
 ---
- rpi-eeprom-update | 10 +++-------
- 1 file changed, 3 insertions(+), 7 deletions(-)
+ rpi-eeprom-update | 14 +++++---------
+ 1 file changed, 5 insertions(+), 9 deletions(-)
 
 diff --git a/rpi-eeprom-update b/rpi-eeprom-update
-index e371897..354344c 100755
+index 9b7163b..3b5d136 100755
 --- a/rpi-eeprom-update
 +++ b/rpi-eeprom-update
-@@ -30,7 +30,6 @@ FIRMWARE_RELEASE_STATUS=${FIRMWARE_RELEASE_STATUS:-default}
- FIRMWARE_BACKUP_DIR=${FIRMWARE_BACKUP_DIR:-/var/lib/raspberrypi/bootloader/backup}
+@@ -32,7 +32,6 @@ FIRMWARE_BACKUP_DIR=${FIRMWARE_BACKUP_DIR:-/var/lib/raspberrypi/bootloader/backu
+ RPI_EEPROM_ALLOW_DOWNGRADE=${RPI_EEPROM_ALLOW_DOWNGRADE:-0}
  ENABLE_VL805_UPDATES=${ENABLE_VL805_UPDATES:-1}
  CM4_ENABLE_RPI_EEPROM_UPDATE=${CM4_ENABLE_RPI_EEPROM_UPDATE:-0}
 -RPI_EEPROM_UPDATE_CONFIG_TOOL="${RPI_EEPROM_UPDATE_CONFIG_TOOL:-raspi-config}"
  
  # Self-update is preferred to using recovery.bin because it avoids modifiy the
  # boot partition in order to rename recovery.bin after use. Since the 2711 ROM
-@@ -314,7 +313,7 @@ applyRecoveryUpdate()
+@@ -459,7 +458,7 @@ applyRecoveryUpdate()
     echo "EEPROM updates pending. Please reboot to apply the update."
  
-    if [ "${RPI_EEPROM_USE_FLASHROM}" = 0 ]; then
+    if [ "${RPI_EEPROM_IMMEDIATE_UPDATE}" = 0 ]; then
 -      echo "To cancel a pending update run \"sudo rpi-eeprom-update -r\"."
 +      echo "To cancel a pending update run \"rpi-eeprom-update -r\"."
     fi
  }
  
-@@ -640,7 +639,7 @@ To update the configuration file in an EEPROM image:
+@@ -665,7 +664,7 @@ checkDependencies() {
+       elif ! rpi-eeprom-ab update-status > /dev/null 2>&1; then
+          AB_EEPROM_UNAVAILABLE_REASON="the current bootloader does not support AB EEPROM updates"
+       elif ! rpi-eeprom-ab spi-check > /dev/null 2>&1; then
+-         AB_EEPROM_UNAVAILABLE_REASON="the firmware cannot access the SPI EEPROM. Enable AB firmware in raspi-config"
++         AB_EEPROM_UNAVAILABLE_REASON="the firmware cannot access the SPI EEPROM"
+       fi
+       if [ -z "${AB_EEPROM_UNAVAILABLE_REASON}" ]; then
+          # If AB commands are available and immediate update is enabled then default is to use AB EEPROM
+@@ -868,7 +867,7 @@ STRICT_MIN_VER_CHECK
+ Images with an MFG_VER older than the board manufacture version are
+ rejected. Set to 0 to warn and install anyway. The -y option does not
+ override this check e.g. to force the install run:
+-   sudo STRICT_MIN_VER_CHECK=0 rpi-eeprom-update -d -f pieeprom.bin -y
++   STRICT_MIN_VER_CHECK=0 rpi-eeprom-update -d -f pieeprom.bin -y
+ 
+ The bootloader repeats this check, so self-update and recovery.bin updates
+ also require bootloader_allow_mfg_downgrade=1 in config.txt. flashrom and
+@@ -910,7 +909,7 @@ To update the configuration file in an EEPROM image:
     rpi-eeprom-config pieeprom.bin --config bootconf.txt --out pieeprom-new.bin
  
  To flash the new image:
@@ -47,22 +65,22 @@ index e371897..354344c 100755
  
  The syntax is the same as config.txt See online documentation for the list of parameters.
  
-@@ -700,7 +699,6 @@ printVersions()
-    echo "   CURRENT: $(date -u "-d@${BOOTLOADER_CURRENT_VERSION}") (${BOOTLOADER_CURRENT_VERSION})"
+@@ -976,7 +975,6 @@ printVersions()
+    printBootloaderCurrentVersion
     echo "    LATEST: $(date -u "-d@${BOOTLOADER_UPDATE_VERSION}") (${BOOTLOADER_UPDATE_VERSION})"
     echo "   RELEASE: ${FIRMWARE_RELEASE_STATUS} (${FIRMWARE_IMAGE_DIR})"
 -   echo "            Use ${RPI_EEPROM_UPDATE_CONFIG_TOOL} to change the release."
  
     if [ "${BCM_CHIP}" = 2711 ]; then
        echo ""
-@@ -905,9 +903,7 @@ checkVersion()
+@@ -1219,9 +1217,7 @@ checkVersion()
     if [ "${ACTION_UPDATE_BOOTLOADER}" = 1 ] || [ "${ACTION_UPDATE_VL805}" = 1 ]; then
        echo "*** UPDATE AVAILABLE ***"
        echo ""
--      echo "Run \"sudo rpi-eeprom-update -a\" to install this update now."
+-      echo "Run \"sudo rpi-eeprom-update -a\" to install this update without a prompt."
 -      echo
 -      echo "To configure the bootloader update policy run \"sudo ${RPI_EEPROM_UPDATE_CONFIG_TOOL}\""
-+      echo "Run \"rpi-eeprom-update -a\" to install this update now."
++      echo "Run \"rpi-eeprom-update -a\" to install this update without a prompt."
        echo ""
        printVersions
-       write_status_info "EXIT_UPDATE_REQUIRED"
+       if offerUpdatePrompt; then
