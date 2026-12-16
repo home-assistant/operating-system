@@ -34,9 +34,22 @@ case ${ACTION} in
       RETURN_CODE=$?
     fi
   ;;
+  reapply)
+    # Supervisor applies changes to a connection using Reapply, which emits
+    # neither "up"/"down" nor "dhcp4-change" when DHCP gets disabled. The DHCP
+    # options of the previous lease are still passed along at that point, so
+    # check the connection instead. Enabling DHCP emits "dhcp4-change".
+    if [ "$(nmcli -g ipv4.method connection show uuid "${CONNECTION_UUID}" 2>/dev/null)" != "auto" ]
+    then
+      timesyncd_dhcp_ntp_remove
+      RETURN_CODE=$?
+    else
+      RETURN_CODE=0
+    fi
+  ;;
   *)
     RETURN_CODE=0
     ;;
 esac
 
-return $RETURN_CODE
+exit $RETURN_CODE
