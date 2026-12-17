@@ -1,27 +1,28 @@
 #!/bin/bash
 #
 
-TIMESYNCD_CONF=/run/systemd/timesyncd.conf.d/10-ntp.conf
+INTERFACE=${1}
+ACTION=${2}
+
+# Use a drop-in per interface, so an event of one interface does not affect
+# the NTP servers provided by DHCP on another interface.
+TIMESYNCD_CONF="/run/systemd/timesyncd.conf.d/10-ntp-${INTERFACE}.conf"
 
 timesyncd_dhcp_ntp_remove() {
-  if [ -e $TIMESYNCD_CONF ]; then
-    rm -f $TIMESYNCD_CONF
+  if [ -e "$TIMESYNCD_CONF" ]; then
+    rm -f "$TIMESYNCD_CONF"
     systemctl restart systemd-timesyncd.service
   fi
 }
 
 timesyncd_dhcp_ntp_add() {
-  mkdir -p "$(dirname $TIMESYNCD_CONF)"
+  mkdir -p "$(dirname "$TIMESYNCD_CONF")"
 
-  echo '[Time]' > ${TIMESYNCD_CONF}
-  echo "NTP=${DHCP4_NTP_SERVERS}" >> ${TIMESYNCD_CONF}
+  echo '[Time]' > "${TIMESYNCD_CONF}"
+  echo "NTP=${DHCP4_NTP_SERVERS}" >> "${TIMESYNCD_CONF}"
 
   systemctl restart systemd-timesyncd.service
 }
-
-# shellcheck disable=SC2034
-INTERFACE=${1}
-ACTION=${2}
 
 case ${ACTION} in
   up|down|dhcp4-change)
@@ -34,9 +35,22 @@ case ${ACTION} in
       RETURN_CODE=$?
     fi
   ;;
+  reapply)
+    # Supervisor applies changes to a connection using Reapply, which emits
+    # neither "up"/"down" nor "dhcp4-change" when DHCP gets disabled. The DHCP
+    # options of the previous lease are still passed along at that point, so
+    # check the connection instead. Enabling DHCP emits "dhcp4-change".
+    if [ "$(nmcli -g ipv4.method connection show uuid "${CONNECTION_UUID}" 2>/dev/null)" != "auto" ]
+    then
+      timesyncd_dhcp_ntp_remove
+      RETURN_CODE=$?
+    else
+      RETURN_CODE=0
+    fi
+  ;;
   *)
     RETURN_CODE=0
     ;;
 esac
 
-return $RETURN_CODE
+exit $RETURN_CODE
