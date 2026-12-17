@@ -1,0 +1,34 @@
+# Test the latest published dev OVA image for Renovate PRs that update the test requirements
+
+name: OS test (PR)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "tests/requirements.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Get latest dev version
+    if: startsWith(github.event.pull_request.head.ref, 'renovate/')
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Get OVA version from the dev channel
+        id: version
+        run: |
+          version=$(curl -fsSL https://version.home-assistant.io/dev.json | jq -er '.hassos.ova')
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test OS image
+    needs: version
+    uses: ./.github/workflows/test.yaml
+    with:
+      use-artifact: false
+      version: ${{ needs.version.outputs.version }}
