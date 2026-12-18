@@ -1,4 +1,4 @@
-# Build and test the OVA image for Renovate PRs that update the kernel, OS Agent, tempio or the test requirements
+# Build and test the OVA image for Renovate PRs that update the kernel, OS Agent or tempio
 
 name: OS build (PR)
 
@@ -9,7 +9,6 @@ on:
       - "buildroot-external/configs/*_defconfig"
       - "buildroot-external/package/os-agent/os-agent.mk"
       - "buildroot-external/package/tempio/tempio.mk"
-      - "tests/requirements.txt"
 
 jobs:
   build:
