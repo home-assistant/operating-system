@@ -56,8 +56,12 @@ class QEMUShellStrategy(Strategy):
             step.skip("nothing to do")
             return  # nothing to do
         elif status == Status.off:
-            self.target.deactivate(self.qemu)
             self.target.deactivate(self.shell)
+            # Power off before deactivating because QEMUDriver keeps its
+            # status across restarts and on() then skips resuming the VM
+            if self.status == Status.shell:
+                self.qemu.off()
+            self.target.deactivate(self.qemu)
         elif status == Status.shell:
             self.target.activate(self.qemu)
             self.qemu.on()
