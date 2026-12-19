@@ -1,0 +1,34 @@
+From ac043b566ac3e7e27a58a6c9a3411e59466a0658 Mon Sep 17 00:00:00 2001
+From: Richard Nunley <richard.w.nunley@gmail.com>
+Date: Sun, 9 Aug 2026 15:30:50 -0500
+Subject: [PATCH] Bluetooth: btusb: Add Realtek RTL8821CE device 13d3:3558
+
+The IMC Networks Bluetooth controller with USB ID 13d3:3558 uses an
+RTL8821CE. Without BTUSB_REALTEK, btusb uses generic initialization and
+does not load the controller firmware. BLE connections then fail before
+pairing with HCI error 0x3e.
+
+Add the device ID to the RTL8821CE table. This enables loading
+rtl_bt/rtl8821c_fw.bin and rtl_bt/rtl8821c_config.bin, after which a
+BLE HID keyboard pairs successfully.
+
+Signed-off-by: Richard Nunley <richard.w.nunley@gmail.com>
+Signed-off-by: Luiz Augusto von Dentz <luiz.von.dentz@intel.com>
+(cherry picked from commit ac043b566ac3e7e27a58a6c9a3411e59466a0658)
+---
+ drivers/bluetooth/btusb.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/bluetooth/btusb.c b/drivers/bluetooth/btusb.c
+index dc7191bf423490..1efa7ed50c1d91 100644
+--- a/drivers/bluetooth/btusb.c
++++ b/drivers/bluetooth/btusb.c
+@@ -528,6 +528,8 @@ static const struct usb_device_id quirks_table[] = {
+ 						     BTUSB_WIDEBAND_SPEECH },
+ 	{ USB_DEVICE(0x13d3, 0x3533), .driver_info = BTUSB_REALTEK |
+ 						     BTUSB_WIDEBAND_SPEECH },
++	{ USB_DEVICE(0x13d3, 0x3558), .driver_info = BTUSB_REALTEK |
++						     BTUSB_WIDEBAND_SPEECH },
+ 
+ 	/* Realtek 8822CE Bluetooth devices */
+ 	{ USB_DEVICE(0x0bda, 0xb00c), .driver_info = BTUSB_REALTEK |
