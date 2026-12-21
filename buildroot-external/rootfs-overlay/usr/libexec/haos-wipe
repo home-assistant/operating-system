@@ -41,7 +41,7 @@ echo "[INFO] Wiping data partition"
 mkfs.ext4 -L "hassos-data" -E lazy_itable_init=0,lazy_journal_init=0 "$PARTITION_DATA"
 
 echo "[INFO] Wiping overlay partition"
-mkfs.ext4 -L "hassos-overlay" -I 256 -E lazy_itable_init=0,lazy_journal_init=0 "$PARTITION_OVERLAY"
+mkfs.ext4 -L "hassos-overlay" -b 4096 -I 256 -E lazy_itable_init=0,lazy_journal_init=0 "$PARTITION_OVERLAY"
 
 udevadm settle
 
