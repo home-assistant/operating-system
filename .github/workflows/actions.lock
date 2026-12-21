@@ -31,7 +31,7 @@ workflows:
         - 'hadolint/hadolint-action@v3.5.0'
         - 'ludeeus/action-shellcheck@2.0.0'
     '.github/workflows/release-drafter.yml':
-        - 'release-drafter/release-drafter@v7.11.0'
+        - 'release-drafter/release-drafter@v8.0.0'
     '.github/workflows/stale.yml':
         - 'actions/stale@v11.0.0'
     '.github/workflows/test-pr.yaml': []
@@ -122,9 +122,9 @@ dependencies:
         commit: 'sha1-a16be3a69023e9bd7e748ede768b3282ea7b30ce'
         owner_id: 1476232
         repo_id: 330384746
-    'release-drafter/release-drafter@v7.11.0':
-        ref: 'v7.11.0'
-        commit: 'sha1-d1a19e60e81a7e650d00a7de9277f87e439117ea'
+    'release-drafter/release-drafter@v8.0.0':
+        ref: 'v8.0.0'
+        commit: 'sha1-219950ee989b0cc9e6515de35a006bb6686309b7'
         owner_id: 58292376
         repo_id: 139022359
     'shogo82148/actions-upload-release-asset@v1.10.7':
