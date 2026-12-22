@@ -1,4 +1,4 @@
-# Build and test the OVA image for Renovate PRs that update the kernel, OS Agent or tempio
+# Build and test the OVA image for Renovate PRs that update the kernel, Home Assistant CLI, OS Agent or tempio
 
 name: OS build (PR)
 
@@ -7,6 +7,7 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "buildroot-external/configs/*_defconfig"
+      - "buildroot-external/package/ha-cli/ha-cli.mk"
       - "buildroot-external/package/os-agent/os-agent.mk"
       - "buildroot-external/package/tempio/tempio.mk"
 
