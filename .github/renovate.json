@@ -60,6 +60,16 @@
     },
     {
       "customType": "regex",
+      "description": "Home Assistant CLI",
+      "managerFilePatterns": [
+        "/^buildroot-external/package/ha-cli/ha-cli\\.mk$/"
+      ],
+      "matchStrings": ["HA_CLI_VERSION = (?<currentValue>\\S+)"],
+      "depNameTemplate": "home-assistant/cli",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
       "description": "tempio",
       "managerFilePatterns": [
         "/^buildroot-external/package/tempio/tempio\\.mk$/"
@@ -142,6 +152,15 @@
       "commitMessageExtra": "to v{{newVersion}}",
       "fetchChangeLogs": "branch",
       "commitBody": "Full changelog:\n{{#if logJSON.versions}}{{#each logJSON.versions}}* https://github.com/home-assistant/os-agent/releases/tag/{{version}}\n{{/each}}{{else}}* https://github.com/home-assistant/os-agent/releases/tag/{{newVersion}}{{/if}}",
+      "addLabels": ["os"]
+    },
+    {
+      "description": "Home Assistant CLI, with links to the release notes",
+      "matchPackageNames": ["home-assistant/cli"],
+      "commitMessageTopic": "Home Assistant CLI",
+      "commitMessageAction": "Bump",
+      "fetchChangeLogs": "branch",
+      "commitBody": "Full changelog:\n{{#if logJSON.versions}}{{#each logJSON.versions}}* https://github.com/home-assistant/cli/releases/tag/{{version}}\n{{/each}}{{else}}* https://github.com/home-assistant/cli/releases/tag/{{newVersion}}{{/if}}",
       "addLabels": ["os"]
     },
     {
