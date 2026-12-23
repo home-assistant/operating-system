@@ -7,16 +7,16 @@ The following boards are using [mainline Linux kernel](https://git.kernel.org/pu
 
 | Board | Version |
 |-------|---------|
-| Generic aarch64 | 6.18.70 |
-| Generic x86-64 | 6.18.70 |
-| Home Assistant Green | 6.18.70 |
-| Khadas VIM3 | 6.18.70 |
-| ODROID-C2 | 6.18.70 |
-| ODROID-C4 | 6.18.70 |
-| ODROID-M1 | 6.18.70 |
-| ODROID-M1S | 6.18.70 |
-| ODROID-N2 | 6.18.70 |
-| Open Virtual Appliance | 6.18.70 |
+| Generic aarch64 | 6.18.71 |
+| Generic x86-64 | 6.18.71 |
+| Home Assistant Green | 6.18.71 |
+| Khadas VIM3 | 6.18.71 |
+| ODROID-C2 | 6.18.71 |
+| ODROID-C4 | 6.18.71 |
+| ODROID-M1 | 6.18.71 |
+| ODROID-M1S | 6.18.71 |
+| ODROID-N2 | 6.18.71 |
+| Open Virtual Appliance | 6.18.71 |
 
 ## Raspberry Pi Linux
 
