@@ -7,7 +7,7 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "buildroot-external/configs/*_defconfig"
-      - "buildroot-external/package/ha-cli/ha-cli.mk"
+      - "buildroot-external/package/ha-cli/ha-cli.hash"
       - "buildroot-external/package/os-agent/os-agent.mk"
       - "buildroot-external/package/tempio/tempio.mk"
 
