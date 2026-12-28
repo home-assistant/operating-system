@@ -161,6 +161,9 @@
       "commitMessageAction": "Bump",
       "fetchChangeLogs": "branch",
       "commitBody": "Full changelog:\n{{#if logJSON.versions}}{{#each logJSON.versions}}* https://github.com/home-assistant/cli/releases/tag/{{version}}\n{{/each}}{{else}}* https://github.com/home-assistant/cli/releases/tag/{{newVersion}}{{/if}}",
+      "prBodyNotes": [
+        "Before merging, update the hash of the source tarball in `buildroot-external/package/ha-cli/ha-cli.hash`. The OVA build of this PR starts once that file changes."
+      ],
       "addLabels": ["os"]
     },
     {
