@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-HA_CLI_VERSION = 6.1.1
+HA_CLI_VERSION = 6.2.0
 HA_CLI_SITE = $(call github,home-assistant,cli,$(HA_CLI_VERSION))
 HA_CLI_LICENSE = Apache-2.0
 HA_CLI_LICENSE_FILES = LICENSE
