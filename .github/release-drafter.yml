@@ -3,36 +3,50 @@ tag-template: $RESOLVED_VERSION
 version-template: "$MAJOR.$MINOR"
 categories:
   - title: 'Home Assistant Operating System'
-    label: 'os'
+    when:
+      label: 'os'
   - title: 'Raspberry Pi'
-    label: 'board/raspberrypi'
+    when:
+      label: 'board/raspberrypi'
   - title: 'Home Assistant Yellow'
-    label: 'board/yellow'
+    when:
+      label: 'board/yellow'
   - title: 'Home Assistant Green'
-    label: 'board/green'
+    when:
+      label: 'board/green'
   - title: 'Open Virtual Appliance'
-    label: 'board/ova'
+    when:
+      label: 'board/ova'
   - title: 'Generic x86-64'
-    label: 'board/generic-x86-64'
+    when:
+      label: 'board/generic-x86-64'
   - title: 'Hardkernel ODROID'
-    label: 'board/odroid'
+    when:
+      label: 'board/odroid'
   - title: 'Khadas VIM Series'
-    label: 'board/khadas'
+    when:
+      label: 'board/khadas'
   - title: 'Generic aarch64'
-    label: 'board/generic-aarch64'
+    when:
+      label: 'board/generic-aarch64'
   - title: 'Documentation'
-    label: 'documentation'
+    when:
+      label: 'documentation'
   - title: 'Build System'
-    label: 'build'
+    when:
+      label: 'build'
   - title: 'Dependencies'
-    label: 'dependencies'
+    when:
+      label: 'dependencies'
+  - type: 'version-resolver'
+    semver-increment: 'major'
+    when:
+      labels:
+        - 'major'
+  - type: 'version-resolver'
+    semver-increment: 'minor'
 filter-by-commitish: true
 template: |
   ## Changes
 
   $CHANGES
-version-resolver:
-  major:
-    labels:
-      - 'major'
-  default: minor
