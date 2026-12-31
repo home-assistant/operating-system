@@ -1,0 +1,2 @@
+# Start dxrtd only when a DEEPX NPU is present, so other Pi 5 setups never run it.
+SUBSYSTEM=="dxrt", TAG+="systemd", ENV{SYSTEMD_WANTS}+="dxrt.service"

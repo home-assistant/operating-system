@@ -1,0 +1,4 @@
+# DEEPX NPU character devices (/dev/dxrt<N>), created by dxrt_driver.
+# Vendor default is MODE="0666". On HAOS the device is only handed to
+# containers by the Supervisor (root), so no world access is needed.
+SUBSYSTEM=="dxrt", MODE="0660", GROUP="root"

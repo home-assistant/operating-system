@@ -1,0 +1,14 @@
+config BR2_PACKAGE_DXRT_RUNTIME
+	bool "dxrt-runtime"
+	depends on BR2_aarch64
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_USE_WCHAR
+	select BR2_PACKAGE_NCURSES
+	help
+	  DEEPX DX-RT service (dxrtd), CLI tools and runtime libraries
+	  (prebuilt aarch64 binaries from DEEPX-AI/dx_rt). The service
+	  starts when a DEEPX NPU (/dev/dxrt*) shows up and shares the
+	  device with apps through a socket under the Supervisor share
+	  folder.
+
+	  https://github.com/DEEPX-AI/dx_rt
