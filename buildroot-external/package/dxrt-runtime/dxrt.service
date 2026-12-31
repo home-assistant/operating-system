@@ -1,0 +1,23 @@
+[Unit]
+Description=DEEPX DX-RT service (dxrtd)
+Documentation=https://github.com/DEEPX-AI/dx_rt
+# Pulled in by udev when /dev/dxrt* appears; the socket lives in the
+# Supervisor share folder so apps (Frigate, ...) can reach it via /share.
+ConditionPathExists=/dev/dxrt0
+RequiresMountsFor=/mnt/data
+
+[Service]
+Type=simple
+# With an endpoint set, dxrtd binds that path only (no abstract socket), which
+# is what makes it reachable from containers.
+Environment=DXRT_DYNAMIC_IPC_ENDPOINT=/mnt/data/supervisor/share/dxrt/dxrt_dynamic_ipc.sock
+StateDirectory=dxrt
+WorkingDirectory=/var/lib/dxrt
+ExecStartPre=/bin/mkdir -p /mnt/data/supervisor/share/dxrt/models
+ExecStartPre=/bin/chmod 0755 /mnt/data/supervisor/share/dxrt
+ExecStartPre=/bin/rm -f /mnt/data/supervisor/share/dxrt/dxrt_dynamic_ipc.sock
+ExecStart=/usr/bin/dxrtd
+# Host tools that do not set the variable fall back to this path.
+ExecStartPost=/bin/ln -sfn /mnt/data/supervisor/share/dxrt/dxrt_dynamic_ipc.sock /tmp/dxrt_dynamic_ipc.sock
+Restart=on-failure
+RestartSec=2s

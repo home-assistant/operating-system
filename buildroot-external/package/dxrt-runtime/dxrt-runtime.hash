@@ -1,0 +1,6 @@
+# Pinned to the same value as Frigate's docker/deepx/user_installation.sh
+sha256  9ba6c9af7da6d06391172401eb6a8d0ec5204e4c76d16a45a09e27ba570a3644  libdxrt-bin_3.5.1_arm64.deb
+sha256  c5f1797b60b3c21feddf8580190fcfc37c2146103bd34bc560d6f94b4e3f4b6c  usr/share/doc/libdxrt-bin/LICENSE
+sha256  733763a90beaefa362c618995f216dd8de3ac646f3361a3fa2d68f3c20571e4e  usr/share/doc/libdxrt-bin/NOTICE.md
+sha256  2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c  usr/share/doc/libdxrt-bin/onnxruntime/LICENSE
+sha256  cf7342f7ba482ef715ae58f5f497a8d3564fa255164175aea324cd293c5701a0  usr/share/doc/libdxrt-bin/onnxruntime/ThirdPartyNotices.txt

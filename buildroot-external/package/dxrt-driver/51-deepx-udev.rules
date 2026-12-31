@@ -1,0 +1,4 @@
+# DEEPX NPU character devices (/dev/dxrt<N>), created by dxrt_driver.
+# World read/write as in the vendor rule: apps only get the node if they list it,
+# and ones running as a non-root user cannot adjust its permissions themselves.
+SUBSYSTEM=="dxrt", MODE="0666"

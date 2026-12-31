@@ -1,0 +1,24 @@
+config BR2_PACKAGE_DXRT_DRIVER
+	bool "DEEPX NPU Driver"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Kernel drivers (dx_dma and dxrt_driver) for DEEPX DX-M1 and
+	  DX-M1M NPUs connected over PCIe, e.g. found on Raspberry Pi
+	  AI HAT+ and M.2 accelerator boards. Exposes /dev/dxrt<N>
+	  to the DX-RT user space runtime.
+
+	  https://github.com/DEEPX-AI
+
+if BR2_PACKAGE_DXRT_DRIVER
+
+config BR2_PACKAGE_DXRT_DRIVER_RPI
+	bool "Raspberry Pi PCIe host quirks"
+	help
+	  Build the driver with RPI_BUILD=1. This forces single-MSI
+	  operation (the BCM2712 brcmstb MSI controller misaligns
+	  multi-MSI data, which silently drops NPU completion
+	  interrupts) and enables the Raspberry Pi shutdown handshake.
+
+	  Enable on Raspberry Pi hosts only.
+
+endif
