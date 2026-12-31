@@ -16,7 +16,7 @@ DXRT_RUNTIME_LICENSE_FILES = \
 	usr/share/doc/libdxrt-bin/NOTICE.md \
 	usr/share/doc/libdxrt-bin/onnxruntime/LICENSE \
 	usr/share/doc/libdxrt-bin/onnxruntime/ThirdPartyNotices.txt
-DXRT_RUNTIME_DEPENDENCIES = host-zstd ncurses
+DXRT_RUNTIME_EXTRACT_DEPENDENCIES = host-zstd
 
 # A .deb is an ar archive; the payload is data.tar.zst
 define DXRT_RUNTIME_EXTRACT_CMDS
@@ -31,7 +31,6 @@ define DXRT_RUNTIME_INSTALL_TARGET_CMDS
 			$(TARGET_DIR)/usr/share/licenses/dxrt-runtime/$(patsubst usr/share/doc/libdxrt-bin/%,%,$(f))$(sep))
 	$(INSTALL) -D -m 0755 $(@D)/usr/local/bin/dxrtd $(TARGET_DIR)/usr/bin/dxrtd
 	$(INSTALL) -D -m 0755 $(@D)/usr/local/bin/dxcli $(TARGET_DIR)/usr/bin/dxcli
-	$(INSTALL) -D -m 0755 $(@D)/usr/local/bin/dxtop $(TARGET_DIR)/usr/bin/dxtop
 	cp -a $(@D)/usr/local/lib/libdxrt.so* $(@D)/usr/local/lib/libonnxruntime.so* $(TARGET_DIR)/usr/lib/
 	$(INSTALL) -D -m 0644 $(DXRT_RUNTIME_PKGDIR)/dxrt.service \
 		$(TARGET_DIR)/usr/lib/systemd/system/dxrt.service
