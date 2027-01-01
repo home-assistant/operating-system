@@ -1,0 +1,293 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Rob Murray <rob.murray@docker.com>
+Date: Tue, 8 Dec 2026 17:11:58 +0000
+Subject: [PATCH] bridge: keep network config if restoring the network fails
+
+When the bridge driver restores networks on daemon startup, it calls
+createNetwork for each network config in its store. If that failed,
+createNetwork's cleanup called deleteNetwork, which also deleted the
+network's config from the store.
+
+libnetwork still has its own record of the network, so it's listed
+and can be inspected. But, the bridge driver has nothing to restore
+on later daemon starts, even after the cause of the failure has been
+fixed. So, every attempt to start a container on the network fails
+with "network <id> does not exist", until the network is deleted and
+re-created.
+
+On failure, createNetwork now removes the network from the driver's
+in-memory state and cleans up the bridge device and firewall rules,
+but leaves the store alone. CreateNetwork only stores a new network's
+config after createNetwork succeeds, so nothing is left behind when
+creating a new network fails. If the user deletes a network that
+failed to restore, deleteNetwork still removes its config from the
+store.
+
+Also, don't log that a network was restored when restoring it failed.
+
+Assisted-By: Claude Opus 5.5
+Signed-off-by: Rob Murray <rob.murray@docker.com>
+Upstream: https://github.com/moby/moby/commit/7f73dcd07d8ddb10432a2b1278a707754a10d282
+---
+ .../libnetwork/drivers/bridge/bridge_linux.go | 39 +++++---
+ .../drivers/bridge/bridge_linux_test.go       | 92 +++++++++++++++++++
+ .../libnetwork/drivers/bridge/bridge_store.go |  1 +
+ .../network/bridge/netinit_linux_test.go      | 32 +++++++
+ 4 files changed, 152 insertions(+), 12 deletions(-)
+
+diff --git a/daemon/libnetwork/drivers/bridge/bridge_linux.go b/daemon/libnetwork/drivers/bridge/bridge_linux.go
+index a336456..f7b38e4 100644
+--- a/daemon/libnetwork/drivers/bridge/bridge_linux.go
++++ b/daemon/libnetwork/drivers/bridge/bridge_linux.go
+@@ -817,16 +817,20 @@ func (d *driver) createNetwork(ctx context.Context, config *networkConfiguration
+ 	d.networks[config.ID] = network
+ 	d.mu.Unlock()
+ 
+-	// On failure, clean up.
++	// On failure, clean up. Don't use deleteNetwork, because it would delete the
++	// network's config from the store. When a new network is being created, its
++	// config hasn't been stored yet. When a network is being restored from the
++	// store, keep its config so that it can be restored by a future daemon start,
++	// after the cause of the error has been fixed.
+ 	defer func() {
+ 		if retErr != nil {
+-			if err := d.deleteNetwork(config.ID); err != nil && !errors.Is(err, datastore.ErrKeyNotFound) {
+-				log.G(ctx).WithFields(log.Fields{
+-					"network": stringid.TruncateID(config.ID),
+-					"error":   err,
+-					"retErr":  retErr,
+-				}).Errorf("Error while cleaning up after network create error")
+-			}
++			d.mu.Lock()
++			delete(d.networks, config.ID)
++			d.mu.Unlock()
++			// TODO(robmry): When restoring networks with live-restore enabled, avoid
++			// removing the bridge as this disconnects running containers.
++			// See https://github.com/moby/moby/issues/54464.
++			d.cleanupNetwork(network)
+ 		}
+ 	}()
+ 
+@@ -1013,13 +1017,26 @@ func (d *driver) deleteNetwork(nid string) error {
+ 		}
+ 	}()
+ 
++	d.cleanupNetwork(n)
++
++	return d.storeDelete(config)
++}
++
++// cleanupNetwork deletes the network's bridge device if it was created by the
++// driver, and removes the network's firewall rules. It does not touch d.networks
++// or the store.
++func (d *driver) cleanupNetwork(n *bridgeNetwork) {
++	n.Lock()
++	config := n.config
++	n.Unlock()
++
+ 	switch config.BridgeIfaceCreator {
+ 	case ifaceCreatedByLibnetwork, ifaceCreatorUnknown:
+ 		// We only delete the bridge if it was created by the bridge driver and
+ 		// it is not the default one (to keep the backward compatible behavior.)
+ 		if !config.DefaultBridge && n.bridge != nil && n.bridge.Link != nil {
+ 			if err := d.nlh.LinkDel(n.bridge.Link); err != nil {
+-				log.G(context.TODO()).Warnf("Failed to remove bridge interface %s on network %s delete: %v", config.BridgeName, nid, err)
++				log.G(context.TODO()).Warnf("Failed to remove bridge interface %s on network %s delete: %v", config.BridgeName, config.ID, err)
+ 			}
+ 		}
+ 	case ifaceCreatedByUser:
+@@ -1035,11 +1052,9 @@ func (d *driver) deleteNetwork(nid string) error {
+ 	// case it was added when the daemon ran with iptables enabled. It may not be
+ 	// there: the daemon leaves it out when iptables is disabled, and the user
+ 	// may have put it in another zone.
+-	if err := iptables.DelInterfaceFirewalld(n.config.BridgeName); err != nil && !cerrdefs.IsNotFound(err) {
++	if err := iptables.DelInterfaceFirewalld(config.BridgeName); err != nil && !cerrdefs.IsNotFound(err) {
+ 		log.G(context.TODO()).WithError(err).Warnf("Failed to clean firewalld rules for bridge network")
+ 	}
+-
+-	return d.storeDelete(config)
+ }
+ 
+ func addToBridge(ctx context.Context, nlh nlwrap.Handle, ifaceName, bridgeName string) error {
+diff --git a/daemon/libnetwork/drivers/bridge/bridge_linux_test.go b/daemon/libnetwork/drivers/bridge/bridge_linux_test.go
+index 61a50ca..3588525 100644
+--- a/daemon/libnetwork/drivers/bridge/bridge_linux_test.go
++++ b/daemon/libnetwork/drivers/bridge/bridge_linux_test.go
+@@ -4,6 +4,7 @@ import (
+ 	"bytes"
+ 	"context"
+ 	"encoding/json"
++	"errors"
+ 	"fmt"
+ 	"maps"
+ 	"net"
+@@ -15,6 +16,7 @@ import (
+ 	cerrdefs "github.com/containerd/errdefs"
+ 	"github.com/google/go-cmp/cmp/cmpopts"
+ 	"github.com/moby/moby/v2/daemon/internal/netiputil"
++	"github.com/moby/moby/v2/daemon/libnetwork/datastore"
+ 	"github.com/moby/moby/v2/daemon/libnetwork/driverapi"
+ 	"github.com/moby/moby/v2/daemon/libnetwork/drivers/bridge/internal/firewaller"
+ 	"github.com/moby/moby/v2/daemon/libnetwork/drvregistry"
+@@ -1280,6 +1282,96 @@ func TestCreateParallel(t *testing.T) {
+ 	}
+ }
+ 
++// TestRestoreNetworkError checks that, when a network can't be restored from the
++// store, its config is kept in the store so that it can be restored later.
++func TestRestoreNetworkError(t *testing.T) {
++	defer netnsutils.SetupTestOSContext(t)()
++	useStubFirewaller(t)
++
++	const (
++		netID  = "restorenet"
++		brName = "br-restore"
++	)
++	store := storeutils.NewTempStore(t)
++	config := Configuration{EnableIPTables: true}
++
++	// Create a network, its config is stored.
++	d, err := newDriver(store, config, &drvregistry.PortMappers{})
++	assert.NilError(t, err)
++	err = d.CreateNetwork(t.Context(), netID, map[string]any{
++		netlabel.GenericData: &networkConfiguration{BridgeName: brName, EnableIPv4: true},
++	}, nil, getIPv4Data(t), nil)
++	assert.NilError(t, err)
++	assert.NilError(t, store.GetObject(&networkConfiguration{ID: netID}))
++
++	// Make restoring the network fail, in a new driver using the same store.
++	t.Setenv("DOCKER_TEST_BRIDGE_INIT_ERROR", brName)
++	d, err = newDriver(store, config, &drvregistry.PortMappers{})
++	assert.NilError(t, err)
++	_, err = d.getNetwork(netID)
++	assert.Check(t, cerrdefs.IsNotFound(err), "expected network not to be restored, got: %v", err)
++	// The bridge device should have been deleted, but the network's config kept.
++	_, err = nlwrap.LinkByName(brName)
++	assert.Check(t, errors.As(err, &netlink.LinkNotFoundError{}), "expected LinkNotFoundError, got: %v", err)
++	assert.Check(t, store.GetObject(&networkConfiguration{ID: netID}))
++
++	// A new network that fails to create should not be stored.
++	const newNetID = "newnet"
++	err = d.CreateNetwork(t.Context(), newNetID, map[string]any{
++		netlabel.GenericData: &networkConfiguration{BridgeName: brName, EnableIPv4: true},
++	}, nil, getIPv4Data(t), nil)
++	assert.Check(t, is.ErrorContains(err, "DOCKER_TEST_BRIDGE_INIT_ERROR"))
++	err = store.GetObject(&networkConfiguration{ID: newNetID})
++	assert.Check(t, is.ErrorIs(err, datastore.ErrKeyNotFound))
++
++	// When the error has gone away, the network should be restored.
++	t.Setenv("DOCKER_TEST_BRIDGE_INIT_ERROR", "")
++	d, err = newDriver(store, config, &drvregistry.PortMappers{})
++	assert.NilError(t, err)
++	_, err = d.getNetwork(netID)
++	assert.Check(t, err)
++	_, err = nlwrap.LinkByName(brName)
++	assert.Check(t, err)
++}
++
++// TestRestoreNetworkErrorDelete checks that deleting a network that failed
++// to restore removes its config from the store.
++func TestRestoreNetworkErrorDelete(t *testing.T) {
++	defer netnsutils.SetupTestOSContext(t)()
++	useStubFirewaller(t)
++
++	const (
++		netID  = "restorenet"
++		brName = "br-restore"
++	)
++	store := storeutils.NewTempStore(t)
++	config := Configuration{EnableIPTables: true}
++
++	d, err := newDriver(store, config, &drvregistry.PortMappers{})
++	assert.NilError(t, err)
++	err = d.CreateNetwork(t.Context(), netID, map[string]any{
++		netlabel.GenericData: &networkConfiguration{BridgeName: brName, EnableIPv4: true},
++	}, nil, getIPv4Data(t), nil)
++	assert.NilError(t, err)
++
++	// Make restoring the network fail.
++	t.Setenv("DOCKER_TEST_BRIDGE_INIT_ERROR", brName)
++	d, err = newDriver(store, config, &drvregistry.PortMappers{})
++	assert.NilError(t, err)
++	_, err = d.getNetwork(netID)
++	assert.Assert(t, cerrdefs.IsNotFound(err))
++	assert.NilError(t, store.GetObject(&networkConfiguration{ID: netID}))
++
++	// Deleting the network must also remove its persisted configuration. The
++	// driver doesn't have the network, so it returns a maskable "does not exist"
++	// error, which libnetwork ignores.
++	err = d.DeleteNetwork(netID)
++	var maskable types.MaskableError
++	assert.Check(t, errors.As(err, &maskable), "expected a maskable error, got: %v", err)
++	err = store.GetObject(&networkConfiguration{ID: netID})
++	assert.Check(t, is.ErrorIs(err, datastore.ErrKeyNotFound))
++}
++
+ func useStubFirewaller(t *testing.T) {
+ 	origNewFirewaller := newFirewaller
+ 	newFirewaller = func(_ context.Context, config firewaller.Config) (firewaller.Firewaller, error) {
+diff --git a/daemon/libnetwork/drivers/bridge/bridge_store.go b/daemon/libnetwork/drivers/bridge/bridge_store.go
+index 4ec532f..c1d029b 100644
+--- a/daemon/libnetwork/drivers/bridge/bridge_store.go
++++ b/daemon/libnetwork/drivers/bridge/bridge_store.go
+@@ -68,6 +68,7 @@ func (d *driver) populateNetworks() error {
+ 		ncfg := kvo.(*networkConfiguration)
+ 		if err = d.createNetwork(ctx, ncfg); err != nil {
+ 			log.G(context.TODO()).Warnf("could not create bridge network for id %s bridge name %s while booting up from persistent state: %v", ncfg.ID, ncfg.BridgeName, err)
++			continue
+ 		}
+ 		log.G(context.TODO()).Debugf("Network (%.7s) restored", ncfg.ID)
+ 	}
+diff --git a/integration/network/bridge/netinit_linux_test.go b/integration/network/bridge/netinit_linux_test.go
+index 1eb5749..dc409ae 100644
+--- a/integration/network/bridge/netinit_linux_test.go
++++ b/integration/network/bridge/netinit_linux_test.go
+@@ -7,6 +7,7 @@ import (
+ 	"github.com/moby/moby/client"
+ 	"github.com/moby/moby/v2/daemon/libnetwork/drivers/bridge"
+ 	"github.com/moby/moby/v2/daemon/libnetwork/nlwrap"
++	"github.com/moby/moby/v2/integration/internal/container"
+ 	"github.com/moby/moby/v2/integration/internal/network"
+ 	"github.com/moby/moby/v2/internal/testutil/daemon"
+ 	"github.com/vishvananda/netlink"
+@@ -69,6 +70,37 @@ func TestNetworkInitErrorUserDefined(t *testing.T) {
+ 	)
+ }
+ 
++// TestNetworkInitErrorRestore checks that, if a user-defined network can't be
++// restored on startup, it is restored by a later daemon start after the underlying
++// problem is resolved, and containers can be started on it.
++func TestNetworkInitErrorRestore(t *testing.T) {
++	ctx := setupTest(t)
++	d := daemon.New(t)
++	d.StartWithBusybox(ctx, t)
++	defer func() {
++		_ = d.StopWithError()
++	}()
++
++	c := d.NewClientT(t)
++	defer c.Close()
++
++	const netName = "testnet"
++	const brName = "br-" + netName
++	network.CreateNoError(ctx, t, c, netName,
++		network.WithOption(bridge.BridgeName, brName),
++	)
++	defer network.RemoveNoError(ctx, t, c, netName)
++
++	d.SetEnvVar("DOCKER_TEST_BRIDGE_INIT_ERROR", brName)
++	d.Restart(t)
++
++	d.SetEnvVar("DOCKER_TEST_BRIDGE_INIT_ERROR", "")
++	d.Restart(t)
++
++	id := container.Run(ctx, t, c, container.WithNetworkMode(netName))
++	defer c.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true})
++}
++
+ // TestNetworkCreateErrorNoBridge checks that no bridge device gets left around
+ // when there's an error during network creation.
+ func TestNetworkCreateErrorNoBridge(t *testing.T) {
+-- 
+2.34.1
+
